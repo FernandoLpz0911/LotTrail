@@ -119,7 +119,7 @@ export default function AllRecords({ go, params }) {
                 <TableRow>{heads.map((h) => <TableHeader {...getHeaderProps({ header: h })} key={h.key}>{h.header}</TableHeader>)}</TableRow>
               </TableHead>
               <TableBody>
-                {tableRows.map((tr, i) => {
+                {tableRows.map((tr) => {
                   const entry = data.rows[Number(tr.id)]
                   // DataTable keeps the previous rows for one render after a filter shrinks the list.
                   if (!entry) return null

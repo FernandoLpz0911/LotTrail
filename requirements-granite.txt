@@ -1,0 +1,3 @@
+# Only needed with MOCK_GRANITE=0, to call IBM Granite on watsonx.ai.
+-r requirements.txt
+ibm-watsonx-ai>=1.1

@@ -1,4 +1,3 @@
-import React from 'react'
 
 // toolSeconds: the app's own timer (paste or typed lot to reply shown).
 // handTimeMinutes: from the Settings value; null or '' hides the hand time.

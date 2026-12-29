@@ -1,4 +1,5 @@
 import pytest
+
 from backend.build import build_entries, normalize_time
 
 HEADERS = ["Ref", "Part", "Qty", "Prod Dt", "Mach", "Alarm", "Notes"]

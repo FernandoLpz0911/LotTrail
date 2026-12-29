@@ -36,7 +36,7 @@ export default function TimelineStrip({ timeline }) {
             <span style={{ display: 'block', margin: '0 auto', width: 1, height: BLOCK_TOP - STOP_ROWS[i % 2] - 30, background: 'currentColor', opacity: 0.5 }} />
           </span>
         ))}
-        {onStrip.map((l, i) => {
+        {onStrip.map((l) => {
           const left = pct(mins(l.start))
           const width = pct(mins(l.end)) - left
           const dark = l.role === 'this'

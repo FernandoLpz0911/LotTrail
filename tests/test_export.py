@@ -5,7 +5,6 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from openpyxl import load_workbook
-from openpyxl.styles import Font
 
 from backend.export import cleaned_file
 from tests.test_fileview import ENTRIES, FMT, HELD, MATCHED, TABLE
@@ -53,7 +52,7 @@ def client(tmp_path_factory):
     mp = pytest.MonkeyPatch()
     mp.setenv("DATA_DIR", str(tmp_path_factory.mktemp("data")))
     mp.setenv("MOCK_GRANITE", "1")
-    from backend import pipeline, main
+    from backend import main, pipeline
     pipeline._con = None
     importlib.reload(main)
     yield TestClient(main.app)

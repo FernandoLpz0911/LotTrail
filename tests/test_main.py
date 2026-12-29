@@ -13,7 +13,7 @@ def client(tmp_path_factory):
     mp = pytest.MonkeyPatch()
     mp.setenv("DATA_DIR", str(tmp_path_factory.mktemp("data")))
     mp.setenv("MOCK_GRANITE", "1")
-    from backend import pipeline, main
+    from backend import main, pipeline
     pipeline._con = None
     importlib.reload(main)
     yield TestClient(main.app)
@@ -112,3 +112,13 @@ def test_errors_have_message_and_fix(client):
 def test_settings_round_trip(client):
     assert client.get("/api/settings").json() == {"window_hours": 4, "hand_time_minutes": None}
     assert client.put("/api/settings", json={"hand_time_minutes": 45}).json()["hand_time_minutes"] == 45
+
+
+def test_upload_over_the_size_limit_is_refused(client, monkeypatch):
+    from backend import main
+    monkeypatch.setattr(main, "MAX_UPLOAD_MB", 0)
+    before = client.get("/api/files").json()
+    r = upload(client, "shift1_log.csv")
+    assert r.status_code == 413
+    assert "larger than" in r.json()["error"]["message"]
+    assert client.get("/api/files").json() == before

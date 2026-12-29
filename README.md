@@ -1,22 +1,67 @@
 # LotTrail
 
+[![CI](https://github.com/FernandoLpz0911/LotTrail/actions/workflows/ci.yml/badge.svg)](https://github.com/FernandoLpz0911/LotTrail/actions/workflows/ci.yml)
+
 **Messy shop files in, buyer answers out.**
 
-LotTrail is for the person who keeps a small manufacturing shop's paperwork. Each shift
-keeps its production log in its own layout. LotTrail reads those spreadsheets, asks a few
-plain questions where it is unsure, and keeps one clean set of records. When a buyer
-reports a bad lot, it shows that lot's whole history (machine, time, operator, stop codes,
-with the file and row each fact came from), the other lots worth checking, and a reply
-drafted by IBM Granite from those records only.
+A small manufacturing shop often keeps each shift's production log in a different layout. When
+a buyer reports a bad lot, someone has to piece its history together from several spreadsheets.
+LotTrail turns those files into one set of records and finds the lot's whole history from the
+buyer's message.
 
-- IBM Granite (watsonx.ai) reads column layouts, buyer messages and drafts replies.
-- watsonx Orchestrate: `lottrail_agent` answers the same questions in chat. See `orchestrate/README.md`.
+![A buyer's message matched to lot 4417, with each production step, its source row, and a timeline of the machine that day](docs/screenshot.png)
 
-## Run
+<!-- TODO(Fernando): add the live demo link and the 60-second walkthrough here once they exist. -->
 
+## How it works
+
+1. **Read the file.** IBM Granite sees only the column names and a few sample values, and
+   suggests what each column means.
+2. **Ask when unsure.** A person answers a few plain questions. The layout is remembered, so the
+   next file like it needs none.
+3. **Hold back what can't be read.** A row with an unreadable time or a missing lot number is
+   set aside with the reason, never guessed.
+4. **Answer the buyer.** Paste the message to see the lot's machine, time, operator and stop
+   codes, each with the file and row it came from, plus other lots worth checking. Granite
+   drafts a reply from those records only.
+
+The backend is FastAPI and SQLite; the frontend is React with IBM's Carbon components. The same
+questions can be asked in chat through [watsonx Orchestrate](orchestrate/README.md).
+
+## Run the demo
+
+```bash
+docker build -t lottrail .
+docker run -p 8000:8000 lottrail
 ```
-.venv/bin/uvicorn backend.main:app --port 8000
-cd frontend && npm run dev
+
+Open http://localhost:8000 and follow [DEMO.md](DEMO.md) from step 1, using the files in
+`fixtures/`. The demo replays **saved Granite answers**, so it needs no credentials, but it only
+gives sensible results for those sample files. Its data is lost when the container is removed.
+
+## Develop
+
+```bash
+python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+MOCK_GRANITE=1 .venv/bin/uvicorn backend.main:app --port 8000
+
+cd frontend && npm ci && npm run dev    # second terminal
 ```
 
-Set `MOCK_GRANITE=1` to run without watsonx credentials. The demo path is in `DEMO.md`.
+To use real Granite, install `requirements-granite.txt`, copy `.env.example` to `.env`, fill in
+the watsonx values and set `MOCK_GRANITE=0`.
+
+```bash
+.venv/bin/pytest && .venv/bin/ruff check .
+cd frontend && npm test && npm run lint
+```
+
+## Known limits
+
+- There are no accounts. Everyone using the same server sees the same files.
+- "Ask your records" returns a saved example answer; it was cut for time.
+- Uploads are limited to 5 MB.
+
+## License
+
+[MIT](LICENSE)
