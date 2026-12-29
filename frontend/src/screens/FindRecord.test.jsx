@@ -30,7 +30,7 @@ test('message search shows reading with Change, history, stop, worth checking, r
   expect(screen.getByLabelText('Original row 22').textContent).toMatch(/OP-121/)
   expect(screen.getByRole('heading', { name: /Worth checking: \d+ of \d+ lots that week/ })).toBeTruthy()
   expect(await screen.findByText('Reply to the buyer')).toBeTruthy()
-  expect(await screen.findByText('by hand, timed on Friday')).toBeTruthy()
+  expect(await screen.findByText('by hand, timed')).toBeTruthy()
   expect(screen.getByText('45 min')).toBeTruthy()
   expect(screen.getByText(/Drafted by IBM Granite/)).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Copy reply' })).toBeTruthy()

@@ -1,4 +1,3 @@
-import React from 'react'
 
 // steps: the `steps` list from FileStatus. Each has step, state, title.
 const LABELS = { header: 'Header', granite: 'Granite', cleaning: 'Cleaning', records: 'Records' }

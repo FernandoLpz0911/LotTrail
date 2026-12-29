@@ -4,7 +4,6 @@ import { axe } from 'vitest-axe'
 import { it, expect, vi } from 'vitest'
 import result from '../../../fixtures/canned/file_result.json'
 import status from '../../../fixtures/canned/file_status.json'
-import rows from '../../../fixtures/canned/file_rows.json'
 
 vi.mock('../api.js', () => ({ api: { listFiles: vi.fn(), fileStatus: vi.fn(), uploadFile: vi.fn(), deleteFile: vi.fn() } }))
 import { api } from '../api.js'

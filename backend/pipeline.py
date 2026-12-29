@@ -31,7 +31,7 @@ class UserError(Exception):
         self.message, self.fix, self.status = message, fix, status
 
 
-# ---------- paths and small state ----------
+# Paths and small state
 
 def data_dir():
     d = Path(os.environ.get("DATA_DIR", "data"))
@@ -90,7 +90,7 @@ def _now():
     return datetime.now().strftime("%Y-%m-%dT%H:%M")
 
 
-# ---------- upload ----------
+# Upload
 
 def save_upload(filename, content):
     name = Path(filename or "").name
@@ -180,7 +180,7 @@ def _recognized(rec, table, match):
     return file_result(rec)
 
 
-# ---------- answers ----------
+# Answers
 
 def _field_of_question(q, labels_by_pos):
     if q["kind"] == "missing":
@@ -244,7 +244,7 @@ def _one_column_per_field(headers, mapping):
     return mapping
 
 
-# ---------- build, store, counters ----------
+# Build, store, counters
 
 def _known_path(format_id):
     return data_dir() / "formats" / f"{format_id}.known.json"
@@ -300,7 +300,7 @@ def _build_and_store(rec, table, fmt, columns_right):
     _save(rec)
 
 
-# ---------- read-only views of a file ----------
+# Read-only views of a file
 
 def _steps(rec):
     order = ["header", "granite", "cleaning", "records"]
@@ -396,7 +396,7 @@ def file_parts(file_id):
     return table, fmt, rec.get("matched", []), entries, held
 
 
-# ---------- find a record ----------
+# Find a record
 
 LOT_LIKE = re.compile(r"^[A-Za-z0-9-]{1,12}$")
 
@@ -486,7 +486,7 @@ def held():
     return store.held_rows(con())
 
 
-# ---------- settings ----------
+# Settings
 
 def settings():
     p = data_dir() / "settings.json"

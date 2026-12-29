@@ -129,7 +129,7 @@ def cost(tokens_in, tokens_out):
     return round(tokens_in * PRICE_IN + tokens_out * PRICE_OUT, 6)
 
 
-# ---------- Job 1: what each column means ----------
+# Job 1: what each column means
 
 LABEL_SYSTEM = (
     "You label the columns of a factory production log. For each column you get its header, "
@@ -244,7 +244,7 @@ def _mock_guess(p):
     return {"position": p["position"], "field": field, "alternatives": [], "reason": reason, "sure": True}
 
 
-# ---------- Job 2: values that mean the same thing ----------
+# Job 2: values that mean the same thing
 
 MERGE_SYSTEM = (
     "You clean up a column of a factory log. You get the distinct values of one column (machines, process "
@@ -292,7 +292,7 @@ def propose_merges(profiles, labels, file_id, log=None):
     return out, fell_back
 
 
-# ---------- Job 3: read a buyer's message ----------
+# Job 3: read a buyer's message
 
 READ_SYSTEM = (
     "You read a message from a customer to a parts plant. Find the lot number, the part number, and the "
@@ -329,7 +329,7 @@ def read_request(text, log=None):
             "problem": parsed.get("problem") or None, "source": "granite"}
 
 
-# ---------- Job 4: draft the reply ----------
+# Job 4: draft the reply
 
 DRAFT_SYSTEM = (
     "You draft the first part of a containment reply (the D3 step of an 8D report) from a parts plant to a "
@@ -408,10 +408,10 @@ def draft_reply(reading, history, risk, log=None):
     return {"source": "granite", "sections": _sections(parsed["found"].strip(), parsed["others"].strip())}
 
 
-# ---------- Job 5: a question about the records (only if the deadline allows) ----------
+# Job 5: a question about the records
 
 def ask_records(question, options, log=None):
-    """Job 5. Not built for Friday; returns the canned reading in mock mode, else nothing found."""
+    """Job 5. Not built yet: returns the saved reading in mock mode, otherwise nothing found."""
     if _mock():
         return _canned("records_question.json")
     return {"found": False, "filters": {}, "sentence": "Could not read that question.", "source": "fallback"}

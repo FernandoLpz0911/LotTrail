@@ -1,4 +1,4 @@
-"""Turn Granite's proposals into the questions of design doc 7.2."""
+"""Turn Granite's proposals into questions for the person checking the file."""
 
 SHOWN = {"lot": "Lot number", "part": "Part number", "quantity": "Quantity", "time": "Time",
          "machine": "Machine", "operator": "Operator", "shift": "Shift", "step": "Process step",

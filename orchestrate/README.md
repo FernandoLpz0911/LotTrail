@@ -4,11 +4,9 @@ A watsonx Orchestrate agent, `lottrail_agent`, runs on IBM Granite and answers b
 questions about lots by calling LotTrail's own API as tools. It sees only the shop's
 cleaned records, and every fact it gives comes from a stored row.
 
-| Tool | Endpoint | What it does |
-|---|---|---|
-| `find_record` | `POST /api/find` | Lot history and lots worth checking; any value (machine, operator, stop code); a pasted buyer message read by Granite |
-| `lot_timeline` | `GET /api/timeline/{lot}` | Everything that ran on the lot's machine that day, with the stops |
-| `draft_reply` | `POST /api/draft` | Granite drafts the reply to the buyer from this lot's records |
+- `find_record`: `POST /api/find`. Takes a lot number, a machine, operator or stop code, or a pasted buyer message
+- `lot_timeline`: `GET /api/timeline/{lot}`. Everything that ran on the lot's machine that day, with the stops
+- `draft_reply`: `POST /api/draft`. Granite drafts a reply to the buyer from the lot's records
 
 Files:
 - `openapi.yaml`: the tool definitions, imported with `orchestrate tools import -k openapi`.

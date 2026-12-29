@@ -1,7 +1,8 @@
 import pytest
+
+from backend.pipeline import UserError
 from backend.store import connect, save_entries
 from backend.timeline import lot_timeline
-from backend.pipeline import UserError
 
 
 def E(lot, time, machine="Press 3", operator=None, shift=None, alarm=None, n=[0]):

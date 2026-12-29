@@ -1,15 +1,16 @@
-"""Routes. Each route calls the pipeline, which returns the contract shapes.
+"""Routes. Each route calls the pipeline.
 
-Ask your records still returns a canned shape (card G3 is cut).
+Ask your records is not built yet and returns a saved example.
 """
 import json
-import os
 import mimetypes
-from urllib.parse import quote
+import os
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
 
 from backend import export, fileview, pipeline, records
 from backend.pipeline import UserError
@@ -17,6 +18,8 @@ from backend.timeline import lot_timeline
 
 ROOT = Path(__file__).resolve().parent.parent
 CANNED = ROOT / "fixtures" / "canned"
+BUILT_FRONTEND = ROOT / "frontend" / "dist"
+MAX_UPLOAD_MB = 5
 
 
 def _load_env():
@@ -52,7 +55,12 @@ async def any_error(request, exc: Exception):
 
 @app.post("/api/files")
 async def upload(file: UploadFile = File(...)):
-    rec = pipeline.save_upload(file.filename, await file.read())
+    limit = MAX_UPLOAD_MB * 1024 * 1024
+    content = await file.read(limit + 1)
+    if len(content) > limit:
+        raise UserError(f"This file is larger than {MAX_UPLOAD_MB} MB.",
+                        "Split it into smaller files and drop them one at a time.", 413)
+    rec = pipeline.save_upload(file.filename, content)
     return pipeline.process(rec)
 
 
@@ -174,6 +182,11 @@ def get_settings():
 @app.put("/api/settings")
 async def put_settings(request: Request):
     return pipeline.save_settings(await request.json())
+
+
+# In development Vite serves the screens; in the Docker image this app does. Mounted last so /api wins.
+if BUILT_FRONTEND.is_dir():
+    app.mount("/", StaticFiles(directory=BUILT_FRONTEND, html=True))
 
 
 if __name__ == "__main__":

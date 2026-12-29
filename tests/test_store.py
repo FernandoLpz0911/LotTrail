@@ -1,6 +1,18 @@
 import pytest
-from backend.store import (connect, save_entries, save_held, lot_history, all_entries, held_rows,
-                           lot_numbers, save_exchange, exchanges, save_counters, get_counters)
+
+from backend.store import (
+    all_entries,
+    connect,
+    exchanges,
+    get_counters,
+    held_rows,
+    lot_history,
+    lot_numbers,
+    save_counters,
+    save_entries,
+    save_exchange,
+    save_held,
+)
 
 
 def entry(fid, row, lot, time, fname):

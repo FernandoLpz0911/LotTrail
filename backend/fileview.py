@@ -1,4 +1,4 @@
-"""See the file: the first 50 lines of a file with what each became (Card V)."""
+"""See the file: the first 50 lines of a file with what each became."""
 
 LIMIT = 50
 

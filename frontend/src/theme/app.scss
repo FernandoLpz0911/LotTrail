@@ -2,7 +2,7 @@
 // Turn them off; main.jsx imports the IBM Plex CSS from @ibm/plex-sans and @ibm/plex-mono.
 @use '@carbon/react' with ($css--font-face: false);
 
-// Body text is at least 16 px (design doc 9.5 rule 9); the mockups use 18 px.
+// Body text is at least 16 px so it reads from a distance.
 body {
   font-family: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
   font-size: 1.125rem;
@@ -14,7 +14,7 @@ code, pre, .mono {
   font-family: 'IBM Plex Mono', Menlo, monospace;
 }
 
-// Header, as in the mockups: name on the left; shop-floor switch, Files and Find a record on the right.
+// Header: name on the left; shop-floor switch, Files and Find a record on the right.
 .app-header.cds--header {
   height: 4.5rem;
   background: var(--cds-background);
@@ -124,7 +124,7 @@ code, pre, .mono {
 .link-btn:hover { color: var(--cds-link-primary-hover); }
 .link-btn:focus { outline: 2px solid var(--cds-focus); outline-offset: 2px; }
 
-// Find a record (mockups 3a to 3c)
+// Find a record
 .find-record > h1 { text-align: center; }
 .find-form { display: flex; flex-direction: column; align-items: center; }
 .find-form .cds--form-item { width: 100%; margin-bottom: 2rem; }
