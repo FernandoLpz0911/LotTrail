@@ -7,6 +7,9 @@ def _clean_cell(entry, field, header):
     if field == "extra":
         return entry["extra"].get(header) or ""
     value = entry.get(field)
+    if field == "quantity" and value is None:
+        # "2 boxes" is not a number we can use, but a cleaned copy must still show it.
+        return entry["original_row"].get(header) or ""
     return "" if value is None else str(value)
 
 

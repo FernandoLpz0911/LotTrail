@@ -5,6 +5,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import FastAPI, File, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
@@ -51,8 +52,8 @@ async def upload(file: UploadFile = File(...)):
     if len(content) > limit:
         raise UserError(f"This file is larger than {MAX_UPLOAD_MB} MB.",
                         "Split it into smaller files and drop them one at a time.", 413)
-    rec = pipeline.save_upload(file.filename, content)
-    return pipeline.process(rec)
+    # Reading a file can wait on Granite, so it runs in a thread and the status route stays free.
+    return await run_in_threadpool(pipeline.read_upload, file.filename, content)
 
 
 @app.get("/api/files")
@@ -120,13 +121,13 @@ def _attachment(name):
 
 @app.post("/api/find")
 async def find(request: Request):
-    return pipeline.find((await request.json()).get("text"))
+    return await run_in_threadpool(pipeline.find, (await request.json()).get("text"))
 
 
 @app.post("/api/draft")
 async def draft(request: Request):
     body = await request.json()
-    return pipeline.draft(body.get("lot"), body.get("reading"))
+    return await run_in_threadpool(pipeline.draft, body.get("lot"), body.get("reading"))
 
 
 @app.get("/api/held")
@@ -162,7 +163,7 @@ def timeline(lot: str):
 
 @app.post("/api/records/ask")
 async def records_ask(request: Request):
-    return pipeline.ask((await request.json()).get("question"))
+    return await run_in_threadpool(pipeline.ask, (await request.json()).get("question"))
 
 
 @app.get("/api/settings")

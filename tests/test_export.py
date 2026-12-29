@@ -89,3 +89,14 @@ def test_attachment_header_handles_odd_names():
     assert h.startswith('attachment; filename="Schicht ___.csv"')
     assert "filename*=UTF-8''Schicht%20%22%C3%9C%22.csv" in h
     h.encode("latin-1")
+
+
+def test_a_quantity_that_is_not_a_number_is_still_exported():
+    from backend.build import build_entries
+    table = {"source_file": "a.csv", "header_row": 1, "skipped": [], "headers": ["Lot", "Qty"],
+             "rows": [["A1", "2 boxes"], ["A2", "1,200"]], "source_rows": [2, 3]}
+    fmt = {"mapping": {"Lot": "lot", "Qty": "quantity"}}
+    built = build_entries(table, fmt, "f1")
+    data, _, _ = cleaned_file(table, fmt, [], built["entries"], built["held"], "f1", {})
+    assert data.decode().splitlines()[1:] == ["A1,2 boxes", "A2,1200"]
+    assert built["entries"][0]["changed"] == []

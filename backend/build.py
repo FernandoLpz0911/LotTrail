@@ -26,7 +26,10 @@ def normalize_time(text):
 
 
 def _quantity(text):
-    return int(text) if re.fullmatch(r"-?\d+", text) else None
+    """Whole numbers, also written as 1,200 or 1200.0. None for anything else."""
+    if not re.fullmatch(r"-?(\d+|\d{1,3}(,\d{3})+)(\.0+)?", text):
+        return None
+    return int(text.split(".")[0].replace(",", ""))
 
 
 def build_entries(table, fmt, file_id):
@@ -77,7 +80,8 @@ def build_entries(table, fmt, file_id):
         e["extra"] = {h: original[h] for h in headers if mapping.get(h, "extra") == "extra"}
         e.update(source_file=table["source_file"], file_id=file_id, source_row=src, original_row=original)
         raw = lambda f: original[headers[col[f]]]
-        e["changed"] = [f for f in col if ("" if e[f] is None else str(e[f])) != raw(f)]
+        e["changed"] = [f for f in col if ("" if e[f] is None else str(e[f])) != raw(f)
+                        and not (f == "quantity" and e[f] is None)]
         entries.append(e)
     return {"entries": entries, "held": held, "values_cleaned": cleaned,
             "unseen_values": [{"field": f, "value": v, "count": n} for (f, v), n in unseen.items()]}

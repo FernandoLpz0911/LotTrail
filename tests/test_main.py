@@ -1,5 +1,7 @@
 """End-to-end: the three shift files go through the real routes (Granite mocked)."""
 import importlib
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -131,3 +133,24 @@ def test_ask_about_the_records(client):
     page = client.get("/api/records", params=params).json()
     assert page["matching"] > 0 and all(r["machine"] == "Press 3" and r["alarm"] for r in page["rows"])
     assert client.post("/api/records/ask", json={"question": " "}).status_code == 400
+
+
+def test_status_answers_while_another_file_is_being_read(client, monkeypatch):
+    from backend import pipeline
+    started, finish = threading.Event(), threading.Event()
+
+    def slow_read(filename, content):
+        started.set()
+        assert finish.wait(5)
+        return {"file_id": "f99"}
+
+    monkeypatch.setattr(pipeline, "read_upload", slow_read)
+    with client, ThreadPoolExecutor() as pool:
+        sent = pool.submit(upload, client, "shift1_log.csv")
+        assert started.wait(5)
+        listed = pool.submit(client.get, "/api/files")
+        try:
+            assert listed.result(timeout=2).status_code == 200
+        finally:
+            finish.set()
+        assert sent.result(timeout=5).json() == {"file_id": "f99"}

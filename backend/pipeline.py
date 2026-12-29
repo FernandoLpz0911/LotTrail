@@ -7,6 +7,7 @@ counters). Entries, held rows, Granite exchanges and counters live in SQLite.
 import json
 import os
 import re
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -41,6 +42,7 @@ def data_dir():
 
 
 _con = None
+_upload_lock = threading.Lock()
 
 
 def con():
@@ -107,6 +109,12 @@ def save_upload(filename, content):
     _save(rec)
     progress.set_step(file_id, "header")
     return rec
+
+
+def read_upload(filename, content):
+    """Save and read one upload. One at a time, so two files never get the same ID."""
+    with _upload_lock:
+        return process(save_upload(filename, content))
 
 
 def process(rec):
