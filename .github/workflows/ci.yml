@@ -47,5 +47,5 @@ jobs:
       - name: Start the demo and load a sample file
         run: |
           docker run -d --name lottrail -p 8000:8000 lottrail
-          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://localhost:8000/ | grep -q '<div id="root"'
+          curl --retry 20 --retry-all-errors --retry-delay 1 -fsS http://localhost:8000/ | grep -q '<div id="root"'
           curl -fsS -F file=@fixtures/shift1_log.csv http://localhost:8000/api/files | grep -q needs_check
