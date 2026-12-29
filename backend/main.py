@@ -1,6 +1,6 @@
-"""Routes. Each route calls the pipeline, which returns the contract shapes.
+"""Routes. Each route calls the pipeline.
 
-Ask your records still returns a canned shape (card G3 is cut).
+Ask your records is not built yet and returns a saved example.
 """
 import json
 import mimetypes

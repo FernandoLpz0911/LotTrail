@@ -1,4 +1,4 @@
-// The only place the front end talks to the back end. Shapes are in docs/contract.md.
+// The only place the front end talks to the back end.
 
 async function call(method, path, body) {
   const options = { method, headers: {} }

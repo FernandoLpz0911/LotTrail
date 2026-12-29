@@ -2,8 +2,6 @@
 
 [![CI](https://github.com/FernandoLpz0911/LotTrail/actions/workflows/ci.yml/badge.svg)](https://github.com/FernandoLpz0911/LotTrail/actions/workflows/ci.yml)
 
-**Messy shop files in, buyer answers out.**
-
 A small manufacturing shop often keeps each shift's production log in a different layout. When
 a buyer reports a bad lot, someone has to piece its history together from several spreadsheets.
 LotTrail turns those files into one set of records and finds the lot's whole history from the
@@ -15,13 +13,13 @@ buyer's message.
 
 ## How it works
 
-1. **Read the file.** IBM Granite sees only the column names and a few sample values, and
+1. Read the file. IBM Granite sees only the column names and a few sample values, and
    suggests what each column means.
-2. **Ask when unsure.** A person answers a few plain questions. The layout is remembered, so the
+2. Ask when unsure. A person answers a few plain questions. The layout is remembered, so the
    next file like it needs none.
-3. **Hold back what can't be read.** A row with an unreadable time or a missing lot number is
+3. Hold back what can't be read. A row with an unreadable time or a missing lot number is
    set aside with the reason, never guessed.
-4. **Answer the buyer.** Paste the message to see the lot's machine, time, operator and stop
+4. Answer the buyer. Paste the message to see the lot's machine, time, operator and stop
    codes, each with the file and row it came from, plus other lots worth checking. Granite
    drafts a reply from those records only.
 
@@ -36,7 +34,7 @@ docker run -p 8000:8000 lottrail
 ```
 
 Open http://localhost:8000 and follow [DEMO.md](DEMO.md) from step 1, using the files in
-`fixtures/`. The demo replays **saved Granite answers**, so it needs no credentials, but it only
+`fixtures/`. The demo replays saved Granite answers, so it needs no credentials, but it only
 gives sensible results for those sample files. Its data is lost when the container is removed.
 
 ## Develop

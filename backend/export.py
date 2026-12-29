@@ -1,4 +1,4 @@
-"""Write a cleaned copy of a file as CSV or Excel (Card L7)."""
+"""Write a cleaned copy of a file as CSV or Excel."""
 import csv
 import io
 from datetime import datetime

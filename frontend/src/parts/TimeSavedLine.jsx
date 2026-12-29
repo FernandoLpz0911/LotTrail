@@ -12,7 +12,7 @@ export default function TimeSavedLine({ toolSeconds, handTimeMinutes }) {
       {hasHand && (
         <div>
           <div style={{ fontSize: '2.5rem' }}>{handTimeMinutes} min</div>
-          <div>by hand, timed on Friday</div>
+          <div>by hand, timed</div>
         </div>
       )}
     </div>
