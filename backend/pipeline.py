@@ -13,7 +13,7 @@ from pathlib import Path
 
 from rapidfuzz import process as fuzz_process
 
-from backend import build, formats, granite, progress, reader, review, risk, store, types
+from backend import build, formats, granite, progress, reader, records, review, risk, store, types
 
 STEP_TITLES = {"header": "Found the header", "granite": "Asked IBM Granite",
                "cleaning": "Cleaned the values", "records": "Built the records"}
@@ -401,6 +401,7 @@ def file_parts(file_id):
 LOT_LIKE = re.compile(r"^[A-Za-z0-9-]{1,12}$")
 
 
+MAX_QUESTION = 300
 VALUE_SEARCH_MAX = 60   # longer text, or text with line breaks, is a message for Granite
 VALUE_SEARCH_LIMIT = 50
 _SKIP_KEYS = {"entry_id", "file_id", "source_row", "original_row", "extras"}
@@ -440,6 +441,16 @@ def value_matches(text, entries):
     rows = [h[1] for h in hits]
     return {"text": text, "total": len(rows), "lots": len({r["lot"] for r in rows if r["lot"]}),
             "rows": rows[:VALUE_SEARCH_LIMIT]}
+
+
+def ask(question):
+    question = (question or "").strip()[:MAX_QUESTION]
+    if not question:
+        raise UserError("Type a question about your records.", "For example: Press 3 stops last week.")
+    log = []
+    reading = granite.ask_records(question, records.filter_options(con()), log=log)
+    _save_exchanges(log)
+    return reading
 
 
 def find(text):

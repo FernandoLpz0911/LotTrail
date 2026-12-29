@@ -8,3 +8,5 @@
 .records-foot { display: flex; justify-content: space-between; margin-top: 1rem; }
 .records-error { margin: 1rem 0; }
 .link-button { background: none; border: 0; padding: .5rem 0; color: #0043ce; text-decoration: underline; cursor: pointer; font: inherit; min-height: 2.75rem; }
+.records-ask { display: flex; gap: 1rem; align-items: flex-end; max-width: 40rem; margin-top: 1.5rem; }
+.records-answer { margin-top: .5rem; }

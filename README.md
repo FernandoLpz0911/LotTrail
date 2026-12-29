@@ -22,6 +22,9 @@ buyer's message.
 4. Answer the buyer. Paste the message to see the lot's machine, time, operator and stop
    codes, each with the file and row it came from, plus other lots worth checking. Granite
    drafts a reply from those records only.
+5. Ask your records. "Press 3 stops last week" becomes filters you can see and change. Granite
+   may only use machines, shifts and stop codes that are in the records. In the demo, or if
+   Granite fails, plain rules read the question instead.
 
 The backend is FastAPI and SQLite; the frontend is React with IBM's Carbon components. The same
 questions can be asked in chat through [watsonx Orchestrate](orchestrate/README.md).
@@ -57,7 +60,6 @@ cd frontend && npm test && npm run lint
 ## Known limits
 
 - There are no accounts. Everyone using the same server sees the same files.
-- "Ask your records" returns a saved example answer; it was cut for time.
 - Uploads are limited to 5 MB.
 
 ## License

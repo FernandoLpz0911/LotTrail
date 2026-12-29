@@ -1,8 +1,4 @@
-"""Routes. Each route calls the pipeline.
-
-Ask your records is not built yet and returns a saved example.
-"""
-import json
+"""Routes. Each route calls the pipeline."""
 import mimetypes
 import os
 from pathlib import Path
@@ -17,7 +13,6 @@ from backend.pipeline import UserError
 from backend.timeline import lot_timeline
 
 ROOT = Path(__file__).resolve().parent.parent
-CANNED = ROOT / "fixtures" / "canned"
 BUILT_FRONTEND = ROOT / "frontend" / "dist"
 MAX_UPLOAD_MB = 5
 
@@ -36,10 +31,6 @@ def _load_env():
 
 _load_env()
 app = FastAPI()
-
-
-def canned(name):
-    return json.loads((CANNED / name).read_text())
 
 
 @app.exception_handler(UserError)
@@ -171,7 +162,7 @@ def timeline(lot: str):
 
 @app.post("/api/records/ask")
 async def records_ask(request: Request):
-    return canned("records_question.json")
+    return pipeline.ask((await request.json()).get("question"))
 
 
 @app.get("/api/settings")

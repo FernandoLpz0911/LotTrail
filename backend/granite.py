@@ -13,8 +13,10 @@ import json
 import os
 import re
 import time
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
+
+from backend.questions import ANY_STOP, read_question
 
 CANNED = Path(__file__).resolve().parent.parent / "fixtures" / "canned"
 FIELDS = ["lot", "part", "quantity", "time", "machine", "operator", "shift", "step", "alarm", "extra"]
@@ -410,8 +412,53 @@ def draft_reply(reading, history, risk, log=None):
 
 # Job 5: a question about the records
 
+ASK_SYSTEM = (
+    "You turn a question about a plant's production records into filters. Use only the machines, shifts and "
+    "stop codes you are given, copied exactly. Use stop 'any' when the question is about stops but names no "
+    "code. Put a lot number, part number or operator ID from the question in q, copied exactly. Dates are "
+    "YYYY-MM-DD. Count relative dates such as 'yesterday' and 'last week' (the last 7 days) back from the "
+    "newest record. Use null for anything the question does not say. Answer only with JSON."
+)
+
+_ASK_KEYS = ["q", "machine", "shift", "stop", "date_from", "date_to"]
+ASK_SCHEMA = {
+    "type": "object",
+    "properties": {k: {"type": ["string", "null"]} for k in _ASK_KEYS},
+    "required": _ASK_KEYS, "additionalProperties": False,
+}
+
+
+def _is_date(value):
+    try:
+        date.fromisoformat(value)
+        return True
+    except (TypeError, ValueError):
+        return False
+
+
+def _safe_filters(parsed, question, options):
+    """Drop anything Granite made up: values not in the records or not in the question."""
+    allowed = {"machine": options["machine"], "shift": options["shift"], "stop": [*options["stop"], ANY_STOP]}
+    filters = {k: parsed.get(k) if parsed.get(k) in values else None for k, values in allowed.items()}
+    q = parsed.get("q")
+    filters["q"] = q if isinstance(q, str) and q.strip() and q.lower() in question.lower() else None
+    for key in ("date_from", "date_to"):
+        filters[key] = parsed.get(key) if _is_date(parsed.get(key)) else None
+    return filters
+
+
 def ask_records(question, options, log=None):
-    """Job 5. Not built yet: returns the saved reading in mock mode, otherwise nothing found."""
+    """Job 5. Turns a question into filters for the records screen."""
+    filters = source = None
     if _mock():
-        return _canned("records_question.json")
-    return {"found": False, "filters": {}, "sentence": "Could not read that question.", "source": "fallback"}
+        filters, source = read_question(question, options), "rules"
+    else:
+        user = "\n".join([f"Machines: {json.dumps(options['machine'])}", f"Shifts: {json.dumps(options['shift'])}",
+                          f"Stop codes: {json.dumps(options['stop'])}", f"Newest record: {options['date_max']}",
+                          f"Question: {question}"])
+        parsed = _ask(5, None, ASK_SYSTEM, user, ASK_SCHEMA, log, lambda v: isinstance(v, dict), max_tokens=200)
+        if parsed is None:
+            filters, source = read_question(question, options), "rules"
+        else:
+            filters, source = _safe_filters(parsed, question, options), "granite"
+    return {"question": question, "found": any(filters.values()), "filters": filters, "source": source}

@@ -4,7 +4,7 @@ import { axe } from 'vitest-axe'
 import { it, expect, vi, beforeEach } from 'vitest'
 import page from '../../../fixtures/canned/record_page.json'
 
-vi.mock('../api.js', () => ({ api: { records: vi.fn(), recordsCsvUrl: vi.fn() } }))
+vi.mock('../api.js', () => ({ api: { records: vi.fn(), askRecords: vi.fn(), recordsCsvUrl: vi.fn() } }))
 import { api } from '../api.js'
 import AllRecords from './AllRecords.jsx'
 
@@ -61,4 +61,25 @@ it('shows a plain error', async () => {
   render(<AllRecords go={() => {}} params={{ filters: start }} />)
   await screen.findByText(/Could not read\./)
   expect(screen.getByText(/Try again\./)).toBeTruthy()
+})
+
+it('a question replaces the filters', async () => {
+  api.askRecords.mockResolvedValue({ found: true, filters: { machine: 'Press 1', stop: 'any', date_from: '2021-05-04' } })
+  render(<AllRecords go={() => {}} params={{ filters: start }} />)
+  await screen.findByText(/records match/)
+  await userEvent.type(screen.getByLabelText('Ask your records'), 'Press 1 stops since May 4{Enter}')
+  expect(api.askRecords).toHaveBeenCalledWith('Press 1 stops since May 4')
+  await vi.waitFor(() => expect(api.records).toHaveBeenLastCalledWith(
+    expect.objectContaining({ machine: 'Press 1', stop: 'any', date_from: '2021-05-04', shift: null, page: 1 })))
+  expect(screen.getByRole('button', { name: /Remove filter Any stop|Any stop/ })).toBeTruthy()
+})
+
+it('says so when a question names nothing in the records', async () => {
+  api.askRecords.mockResolvedValue({ found: false, filters: {} })
+  render(<AllRecords go={() => {}} params={{ filters: start }} />)
+  await screen.findByText(/records match/)
+  const calls = api.records.mock.calls.length
+  await userEvent.type(screen.getByLabelText('Ask your records'), 'how are you{Enter}')
+  await screen.findByText(/did not name anything/)
+  expect(api.records.mock.calls.length).toBe(calls)
 })
