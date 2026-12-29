@@ -77,6 +77,26 @@ async def answers(file_id: str, request: Request):
     return await run_in_threadpool(pipeline.apply_answers, file_id, body.get("answers") or [], body.get("columns"))
 
 
+@app.put("/api/files/{file_id}/rows/{source_row}")
+async def fix_row(file_id: str, source_row: str, request: Request):
+    return await run_in_threadpool(pipeline.fix_row, file_id, source_row, (await request.json()).get("value"))
+
+
+@app.delete("/api/files/{file_id}/rows/{source_row}")
+def undo_row(file_id: str, source_row: str):
+    return pipeline.undo_row(file_id, source_row)
+
+
+@app.get("/api/samples")
+def samples():
+    return pipeline.samples()
+
+
+@app.post("/api/samples")
+def load_samples():
+    return pipeline.load_samples()
+
+
 @app.get("/api/files/{file_id}/questions")
 def questions(file_id: str):
     return pipeline.file_questions(file_id)

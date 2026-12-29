@@ -14,7 +14,7 @@ from pathlib import Path
 
 from rapidfuzz import process as fuzz_process
 
-from backend import build, export, formats, granite, progress, reader, records, review, risk, store, types
+from backend import build, export, fileview, formats, granite, progress, reader, records, review, risk, store, types
 
 STEP_TITLES = {"header": "Found the header", "granite": "Asked IBM Granite",
                "cleaning": "Cleaned the values", "records": "Built the records"}
@@ -258,7 +258,7 @@ def _correct_recognized(rec, columns):
     fmt = {"name": rec["source_file"], "headers": [m["header"] for m in matched], "mapping": mapping,
            "value_rules": old.get("value_rules", {}), "created_at": _now()}
     table = reader.read_table(rec["path"], rec["source_file"])
-    built = build.build_entries(table, fmt, rec["file_id"])
+    built = _built(table, fmt, rec["file_id"])
     rec["format_id"] = formats.save_format(fmt, str(data_dir() / "formats"))["format_id"]
     rec.update(matched=matched, started=time.time())
     _build_and_store(rec, table, fmt, columns_right=None, built=built)
@@ -305,7 +305,7 @@ def _save_answers(rec, answers, columns):
     right = sum(1 for i, h in enumerate(headers) if labels_by_pos.get(i) == mapping[h])
     # Build first. If the file can't be read with these answers, no layout is saved.
     table = reader.read_table(rec["path"], rec["source_file"])
-    built = build.build_entries(table, fmt, file_id)
+    built = _built(table, fmt, file_id)
     corrected = rec["status"] == "ready"
     if corrected:
         rec["started"] = time.time()
@@ -364,11 +364,15 @@ def _unseen(rec, entries):
     return [{"field": f, "value": v, "count": n} for (f, v), n in counts.items()]
 
 
+def _built(table, fmt, file_id):
+    return build.build_entries(table, fmt, file_id, store.corrections(con(), file_id))
+
+
 def _build_and_store(rec, table, fmt, columns_right, built=None):
     file_id = rec["file_id"]
     _set_step(rec, "cleaning")
     t0 = time.time()
-    built = built or build.build_entries(table, fmt, file_id)
+    built = built or _built(table, fmt, file_id)
     rec["timings"]["cleaning"] = round(time.time() - t0, 2)
     _set_step(rec, "records")
     t0 = time.time()
@@ -391,6 +395,85 @@ def _build_and_store(rec, table, fmt, columns_right, built=None):
                 "held": len(built["held"]), "data_rows": len(table["rows"])})
     progress.set_step(file_id, "done")
     _save(rec)
+
+
+# Rows a person fills in
+
+
+def _row_number(source_row):
+    try:
+        return int(source_row)
+    except (TypeError, ValueError):
+        return None
+
+
+def fix_row(file_id, source_row, value):
+    """Fill in the one cell that holds a row back. The file itself is not changed."""
+    value = (value or "").strip() if isinstance(value, str) else ""
+    with _lock:
+        row = _row_number(source_row)
+        _load(file_id)
+        held = next((h for h in store.held_rows(con()) if h["file_id"] == file_id and h["source_row"] == row), None)
+        field = fileview.FIXABLE.get(held["reason"]) if held else None
+        if field is None:
+            raise UserError("That row is not waiting for a value.", "Open the file again to see what is left.", 404)
+        if not value or len(value) > 60:
+            raise UserError("Type the value for this row.", "Up to 60 characters.")
+        if field == "time" and build.normalize_time(value) is None:
+            raise UserError(f'"{value}" is not a time LotTrail can read.', "Type it like 2021-05-04 16:15.")
+        store.save_correction(con(), file_id, row, field, value)
+        return _reread(file_id)
+
+
+def undo_row(file_id, source_row):
+    """Take back what was typed for a row. It is held back again."""
+    with _lock:
+        row = _row_number(source_row)
+        _load(file_id)
+        typed = store.corrections(con(), file_id).get(row)
+        if not typed:
+            raise UserError("Nothing was typed for that row.", "Open the file again to see what is left.", 404)
+        for field in typed:
+            store.save_correction(con(), file_id, row, field, None)
+        return _reread(file_id)
+
+
+def _reread(file_id):
+    rec = _load(file_id)
+    table, fmt, *_ = file_parts(file_id)
+    built = _built(table, fmt, file_id)
+    store.replace_file(con(), file_id, built["entries"], built["held"])
+    rec.update(entries=len(built["entries"]), held=len(built["held"]))
+    counters = store.get_counters(con(), file_id) or {}
+    store.save_counters(con(), file_id, dict(counters, entries=rec["entries"], rows_held=rec["held"]))
+    _save(rec)
+    return _saved(rec)
+
+
+# Sample files
+
+SAMPLES = Path(__file__).resolve().parent.parent / "fixtures"
+SAMPLE_FILES = ("shift1_log.csv", "shift2_export.csv", "shift3.xlsx")
+SAMPLE_ANSWERS = {"duplicate": "3"}  # Prod Dt is the time, not Logged
+
+
+def samples():
+    """Samples need the saved Granite answers, and only an empty app offers them."""
+    return {"offered": granite.is_demo() and not _all_records()}
+
+
+def load_samples():
+    """Read the three sample logs and answer the questions the way DEMO.md does."""
+    with _lock:
+        if not samples()["offered"]:
+            raise UserError("The sample files can't be loaded here.", "Remove the other files first.", 409)
+        for name in SAMPLE_FILES:
+            result = process(save_upload(name, (SAMPLES / name).read_bytes()))
+            if result["status"] == "needs_check":
+                apply_answers(result["file_id"], [
+                    {"question_id": q["question_id"], "value": q["preselected"] or SAMPLE_ANSWERS.get(q["kind"])}
+                    for q in result["questions"]])
+    return {"message": (SAMPLES / "buyer_message.txt").read_text().strip()}
 
 
 # Read-only views of a file

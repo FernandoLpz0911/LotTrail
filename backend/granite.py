@@ -38,7 +38,7 @@ SHOWN = {"lot": "Lot number", "part": "Part number", "quantity": "Quantity", "ti
 PRICE_IN, PRICE_OUT = 0.06 / 1e6, 0.27 / 1e6
 
 
-def _mock():
+def is_demo():
     return os.environ.get("MOCK_GRANITE", "1") == "1"
 
 
@@ -146,6 +146,7 @@ LABEL_SYSTEM = (
     "the samples could fit another field. Free-text columns such as Notes or Comments are surely "
     "extra. Machine readings (durations, speeds, rates, running counters, Unix timestamps) are "
     "extra, never quantity, part or time. "
+    "Samples written only with A, a and 0 stand for hidden letters and digits. "
     "Keep each reason under 15 words, in plain words. Answer only with JSON."
 )
 
@@ -169,11 +170,26 @@ LABEL_SCHEMA = {
 }
 
 
+_PRIVATE = {"op", "oper", "operator", "operators", "employee", "emp", "worker", "name", "badge", "initials",
+            "inspector", "inspected", "supervisor", "lead", "signed", "note", "notes", "comment", "comments",
+            "remark", "remarks"}
+
+
+def _samples_to_send(p):
+    """Samples from a column that may name people go out as a pattern: OP-411 becomes AA-000."""
+    samples = p["samples"][:5]
+    if not set(re.sub(r"[^a-z]", " ", p["header"].lower()).split()) & _PRIVATE:
+        return samples
+    hidden = ("".join("0" if c.isdigit() else ("A" if c.isupper() else "a") if c.isalpha() else c for c in s)
+              for s in samples)
+    return list(dict.fromkeys(hidden))
+
+
 def _label_user(profiles):
     lines = ["Columns:"]
     for p in profiles:
         lines.append(json.dumps({"position": p["position"], "header": p["header"],
-                                 "type": p["detected_type"], "samples": p["samples"][:5]}))
+                                 "type": p["detected_type"], "samples": _samples_to_send(p)}))
     lines.append('Answer as {"columns": [{"position", "field", "alternatives", "reason", "sure"}]}, '
                  "one item per column, in the same order. " + LABEL_REMINDER)
     return "\n".join(lines)
@@ -197,7 +213,7 @@ def _no_label(p):
 def label_columns(profiles, file_id, log=None):
     """Job 1. Returns (list of LabelProposal, fell_back)."""
     user = _label_user(profiles)
-    if _mock():
+    if is_demo():
         canned = _canned("granite_job1.json")
         if [c["position"] for c in canned] == [p["position"] for p in profiles] and len(profiles) == 11:
             _mock_log(log, 1, file_id, user, canned)
@@ -270,7 +286,7 @@ def propose_merges(profiles, labels, file_id, log=None):
     """Job 2, only on columns labeled machine, step or part. Returns (list of MergeProposal, fell_back)."""
     wanted = {lb["position"] for lb in labels if lb.get("field") in ("machine", "step", "part")}
     targets = [p for p in profiles if p["position"] in wanted and p.get("distinct")]
-    if _mock():
+    if is_demo():
         canned = _canned("granite_job2.json")
         out = [m for m in canned for p in targets
                if m["position"] == p["position"] and set(m["values"]) <= set(p["distinct"])]
@@ -312,7 +328,7 @@ READ_SCHEMA = {
 
 def read_request(text, log=None):
     """Job 3. Returns a RequestReading."""
-    if _mock():
+    if is_demo():
         lot = re.search(r"\blot\s*#?\s*([A-Za-z0-9-]+)", text, re.I)
         part = re.search(r"\b([A-Z]-\d{3})\b", text)
         reading = {"found": bool(lot), "lot": lot.group(1) if lot else None,
@@ -395,7 +411,7 @@ def draft_reply(reading, history, risk, log=None):
                 "sections": _sections("\n".join(found), "\n".join(others) or "- No other lots matched the rules.")}
     if not history:
         return fallback
-    if _mock():
+    if is_demo():
         first = (history["entries"][0].get("machine"), history["entries"][0].get("time"))
         if (history["lot"], *first) != ("4417", "Press 3", "2021-05-04T16:15"):
             return fallback  # the saved reply is only true for the sample lot
@@ -453,7 +469,7 @@ def _safe_filters(parsed, question, options):
 def ask_records(question, options, log=None):
     """Job 5. Turns a question into filters for the records screen."""
     filters = source = None
-    if _mock():
+    if is_demo():
         filters, source = read_question(question, options), "rules"
     else:
         user = "\n".join([f"Machines: {json.dumps(options['machine'])}", f"Shifts: {json.dumps(options['shift'])}",

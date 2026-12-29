@@ -8,6 +8,8 @@ import SeeFile from './SeeFile.jsx'
 vi.mock('../api.js', () => ({
   api: {
     fileView: vi.fn(() => Promise.resolve(canned)),
+    fixRow: vi.fn(() => Promise.resolve({})),
+    undoRow: vi.fn(() => Promise.resolve({})),
     downloadUrl: vi.fn((id, o) => `/dl/${id}?${new URLSearchParams(Object.entries(o).filter(([, v]) => v !== false))}`),
   },
 }))
@@ -67,6 +69,20 @@ describe('SeeFile', () => {
   it('shows held rows with the reason', async () => {
     await open()
     expect(screen.getAllByText(/held back: No lot number/i).length).toBeGreaterThan(0)
+  })
+
+  it('fills in the missing value of a held row, and can undo it', async () => {
+    const held = canned.rows.find((r) => r.kind === 'held')
+    const withRow = (row) => ({ ...canned, rows: canned.rows.map((r) => (r === held ? row : r)) })
+    api.fileView.mockResolvedValueOnce(withRow({ ...held, needs: 'lot' }))
+      .mockResolvedValueOnce(withRow({ ...held, kind: 'entry', clean: held.raw, typed: ['lot'] }))
+    await open()
+    await userEvent.type(screen.getByLabelText('Lot number'), '4399')
+    await userEvent.click(screen.getByRole('button', { name: `Save row ${held.source_row}` }))
+    expect(api.fixRow).toHaveBeenCalledWith('f1', held.source_row, '4399')
+    expect(await screen.findByText(/You typed the lot number/)).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: `Undo row ${held.source_row}` }))
+    expect(api.undoRow).toHaveBeenCalledWith('f1', held.source_row)
   })
 
   it('reaches the switch and every header by keyboard', async () => {

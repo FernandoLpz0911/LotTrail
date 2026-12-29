@@ -11,6 +11,10 @@ CREATE INDEX IF NOT EXISTS entries_time ON entries (time);
 CREATE TABLE IF NOT EXISTS held (file_id TEXT, source_row INTEGER, body TEXT, PRIMARY KEY (file_id, source_row));
 CREATE TABLE IF NOT EXISTS exchanges (seq INTEGER PRIMARY KEY AUTOINCREMENT, file_id TEXT, body TEXT);
 CREATE TABLE IF NOT EXISTS counters (file_id TEXT PRIMARY KEY, body TEXT);
+-- What a person typed for a cell that could not be read. Rows are only added, so the newest one counts
+-- and a NULL value takes it back. The cell as the file had it stays in original_row.
+CREATE TABLE IF NOT EXISTS corrections (seq INTEGER PRIMARY KEY AUTOINCREMENT, file_id TEXT NOT NULL,
+  source_row INTEGER NOT NULL, field TEXT NOT NULL, value TEXT, at TEXT NOT NULL);
 """
 _ORDER = "ORDER BY time, source_file, source_row"
 
@@ -103,8 +107,24 @@ def lot_numbers(con):
 def delete_file(con, file_id):
     with con:
         con.execute("DELETE FROM entries WHERE entry_id >= ? AND entry_id < ?", _file_range(file_id))
-        for table in ("held", "exchanges", "counters"):
+        for table in ("held", "exchanges", "counters", "corrections"):
             con.execute(f"DELETE FROM {table} WHERE file_id = ?", (file_id,))
+
+
+def save_correction(con, file_id, source_row, field, value):
+    with con:
+        con.execute("INSERT INTO corrections (file_id, source_row, field, value, at) VALUES (?,?,?,?,?)",
+                    (file_id, source_row, field, value, datetime.now().isoformat(timespec="seconds")))
+
+
+def corrections(con, file_id):
+    """What people typed for one file, as {row: {field: value}}."""
+    typed = {}
+    for row, field, value in con.execute(
+            "SELECT source_row, field, value FROM corrections WHERE file_id = ? ORDER BY seq", (file_id,)):
+        typed.setdefault(row, {})[field] = value
+    kept = {row: {f: v for f, v in fields.items() if v is not None} for row, fields in typed.items()}
+    return {row: fields for row, fields in kept.items() if fields}
 
 
 def save_exchange(con, exchange):

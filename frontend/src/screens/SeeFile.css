@@ -13,6 +13,10 @@
 .seefile-tags td { border-bottom: 0; }
 .seefile-held td { background: #fcf4d6; }
 .seefile-reason { display: inline-flex; align-items: center; gap: 0.25rem; color: #5e4b00; margin-right: 1.5rem; }
+.seefile-fix { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem; margin: 0.5rem 0; min-width: 16rem; }
+.seefile-fix label { display: grid; font-size: 0.875rem; }
+.seefile-fix input { font: inherit; padding: 0.25rem 0.5rem; width: 13rem; border: 1px solid #8d8d8d; }
+.seefile-fix p { flex-basis: 100%; margin: 0; }
 .seefile-old { display: block; font-size: 0.875rem; color: #525252; }
 .seefile-summary { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1rem; padding: 1rem; background: #edf5ff; }
 .seefile-foot { display: flex; justify-content: space-between; margin-top: 1rem; }

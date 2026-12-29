@@ -59,6 +59,7 @@
   background: var(--cds-layer-selected-01);
 }
 .drop-zone-link { color: var(--cds-link-primary); text-decoration: underline; }
+.files-samples { margin: 1.5rem 0; }
 .files-next { margin: 1rem 0; display: flex; gap: 1rem; align-items: center; }
 
 /* Remove-file dialog: compact, rounded, button labels centered both ways. */

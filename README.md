@@ -14,12 +14,14 @@ buyer's message.
 ## How it works
 
 1. Read the file. IBM Granite sees only the column names and a few sample values, and
-   suggests what each column means.
+   suggests what each column means. Values in columns that look like people's names or notes
+   are sent as a pattern, so OP-411 goes out as AA-000.
 2. Ask when unsure. A person answers a few plain questions. The layout is remembered, so the
    next file like it needs none. "Change answers" on the file list fixes a wrong answer, and
    files read with the same layout are read again.
 3. Hold back what can't be read. A row with an unreadable time or a missing lot number is
-   set aside with the reason, never guessed.
+   set aside with the reason, never guessed. You can type the missing value on "See the file",
+   and undo it. The original cell is kept.
 4. Answer the buyer. Paste the message to see the lot's machine, time, operator and stop
    codes, each with the file and row it came from, plus other lots worth checking. Granite
    drafts a reply from those records only.
@@ -37,8 +39,8 @@ docker build -t lottrail .
 docker run -p 8000:8000 lottrail
 ```
 
-Open http://localhost:8000 and follow [DEMO.md](DEMO.md) from step 1, using the files in
-`fixtures/`. The demo replays saved Granite answers, so it needs no credentials, but it only
+Open http://localhost:8000 and press "Load the sample files", then Find. To see how a new file is
+read, follow [DEMO.md](DEMO.md) with the files in `fixtures/` instead. The demo replays saved Granite answers, so it needs no credentials, but it only
 gives sensible results for those sample files. Its data is lost when the container is removed.
 
 ## Develop

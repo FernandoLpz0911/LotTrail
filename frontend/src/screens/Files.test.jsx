@@ -5,7 +5,8 @@ import { it, expect, vi } from 'vitest'
 import result from '../../../fixtures/canned/file_result.json'
 import status from '../../../fixtures/canned/file_status.json'
 
-vi.mock('../api.js', () => ({ api: { listFiles: vi.fn(), fileStatus: vi.fn(), uploadFile: vi.fn(), deleteFile: vi.fn() } }))
+vi.mock('../api.js', () => ({ api: { listFiles: vi.fn(), fileStatus: vi.fn(), uploadFile: vi.fn(), deleteFile: vi.fn(),
+  samples: vi.fn(() => Promise.resolve({ offered: false })), loadSamples: vi.fn() } }))
 import { api } from '../api.js'
 import Files from './Files.jsx'
 
@@ -90,4 +91,13 @@ it('drop zone is a keyboard button that opens the picker', async () => {
   screen.getByRole('button', { name: 'Add files' }).focus()
   await userEvent.keyboard('{Enter}')
   expect(click).toHaveBeenCalled()
+})
+it('an empty app offers the sample files and opens the buyer message', async () => {
+  api.listFiles.mockResolvedValue([])
+  api.samples.mockResolvedValueOnce({ offered: true })
+  api.loadSamples.mockResolvedValue({ message: 'Burrs on lot 4417' })
+  const go = vi.fn()
+  render(<Files go={go} params={{}} />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Load the sample files' }))
+  await vi.waitFor(() => expect(go).toHaveBeenCalledWith('find', { text: 'Burrs on lot 4417' }))
 })
