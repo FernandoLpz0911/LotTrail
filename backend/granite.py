@@ -396,6 +396,9 @@ def draft_reply(reading, history, risk, log=None):
     if not history:
         return fallback
     if _mock():
+        first = (history["entries"][0].get("machine"), history["entries"][0].get("time"))
+        if (history["lot"], *first) != ("4417", "Press 3", "2021-05-04T16:15"):
+            return fallback  # the saved reply is only true for the sample lot
         canned = _canned("granite_job4.json")
         _mock_log(log, 4, None, "mock", canned)
         return canned

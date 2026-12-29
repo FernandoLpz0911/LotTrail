@@ -1,6 +1,34 @@
 // Carbon's own @font-face rules point at '~@ibm/plex', which Vite can't resolve.
 // Turn them off; main.jsx imports the IBM Plex CSS from @ibm/plex-sans and @ibm/plex-mono.
-@use '@carbon/react' with ($css--font-face: false);
+@use '@carbon/react/scss/config' with ($css--font-face: false);
+@use '@carbon/react/scss/reset';
+@use '@carbon/react/scss/type';
+@use '@carbon/react/scss/theme';
+@use '@carbon/react/scss/zone';
+@use '@carbon/react/scss/layer';
+@use '@carbon/react/scss/layout';
+// Only the components the app uses. Loading all of Carbon made the stylesheet 1.2 MB.
+@use '@carbon/react/scss/components/button';
+@use '@carbon/react/scss/components/checkbox';
+@use '@carbon/react/scss/components/content-switcher';
+@use '@carbon/react/scss/components/data-table';
+@use '@carbon/react/scss/components/dropdown';
+@use '@carbon/react/scss/components/form';
+@use '@carbon/react/scss/components/inline-loading';
+@use '@carbon/react/scss/components/list-box';
+@use '@carbon/react/scss/components/loading';
+@use '@carbon/react/scss/components/modal';
+@use '@carbon/react/scss/components/notification';
+@use '@carbon/react/scss/components/pagination';
+@use '@carbon/react/scss/components/radio-button';
+@use '@carbon/react/scss/components/search';
+@use '@carbon/react/scss/components/select';
+@use '@carbon/react/scss/components/tag';
+@use '@carbon/react/scss/components/text-area';
+@use '@carbon/react/scss/components/text-input';
+@use '@carbon/react/scss/components/toggle';
+@use '@carbon/react/scss/components/tooltip';
+@use '@carbon/react/scss/components/ui-shell';
 
 // Body text is at least 16 px so it reads from a distance.
 body {
@@ -219,9 +247,40 @@ code, pre, .mono {
 .reply-card h3 { margin-top: 0.5rem; }
 .reply-card textarea { width: 100%; min-height: 6rem; font: inherit; }
 
-@media (max-width: 40rem) {
+// Correct a column on the Check screen.
+.matched-columns { list-style: none; padding: 0; margin-top: 1.5rem; }
+.matched-columns li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--cds-border-subtle);
+}
+.matched-columns select {
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  font: inherit;
+  color: inherit;
+  background: var(--cds-field-01);
+  border: 1px solid var(--cds-border-strong-01);
+}
+
+// Carbon hides the header links below 66rem and expects a side menu. Three links fit on their own row.
+@media (max-width: 65.98rem) {
+  .app-header .cds--header__nav { display: block; }
+}
+@media (max-width: 48rem) {
+  .app-header.cds--header { height: auto; flex-wrap: wrap; }
+  .app-header .cds--header__name { height: 3.5rem; padding: 0 1rem; font-size: 1.5rem; }
+  .app-header .brand-mark { width: 2rem; height: 2rem; }
+  .app-header .cds--header__global { flex: 0 1 auto; height: 3.5rem; margin-left: auto; }
+  .app-header .cds--header__nav { flex: 1 0 100%; padding: 0; }
+  .app-header a.cds--header__menu-item { height: 3rem; font-size: 1rem; }
+  .app-header a.cds--header__menu-item[aria-current='page']::after,
+  .app-header a.cds--header__menu-item--current::after { inset-block-end: 0.25rem; }
   .lot-step { grid-template-columns: 1fr; }
-  .app-main { padding-top: 4.5rem; }
+  .app-main { padding-top: 8.5rem; }
 }
 
 .app-main.wide { max-width: 80rem; }

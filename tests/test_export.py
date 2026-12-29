@@ -52,11 +52,9 @@ def client(tmp_path_factory):
     mp = pytest.MonkeyPatch()
     mp.setenv("DATA_DIR", str(tmp_path_factory.mktemp("data")))
     mp.setenv("MOCK_GRANITE", "1")
-    from backend import main, pipeline
-    pipeline._con = None
+    from backend import main
     importlib.reload(main)
     yield TestClient(main.app)
-    pipeline._con = None
     mp.undo()
 
 

@@ -4,7 +4,7 @@ RULE_ORDER = ["same_machine_window", "same_stop", "same_operator_shift"]
 
 
 def _t(text):
-    return datetime.strptime(text, "%Y-%m-%dT%H:%M")
+    return datetime.fromisoformat(text)
 
 
 def _same(a, b):

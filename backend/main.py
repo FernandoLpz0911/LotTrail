@@ -74,7 +74,12 @@ def status(file_id: str):
 @app.post("/api/files/{file_id}/answers")
 async def answers(file_id: str, request: Request):
     body = await request.json()
-    return pipeline.apply_answers(file_id, body.get("answers") or [])
+    return await run_in_threadpool(pipeline.apply_answers, file_id, body.get("answers") or [], body.get("columns"))
+
+
+@app.get("/api/files/{file_id}/questions")
+def questions(file_id: str):
+    return pipeline.file_questions(file_id)
 
 
 @app.get("/api/files/{file_id}/detail")

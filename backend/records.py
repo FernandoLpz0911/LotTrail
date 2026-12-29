@@ -3,6 +3,7 @@ import csv
 import io
 import json
 
+from backend.export import safe_cell
 from backend.questions import ANY_STOP
 
 PAGE_SIZE = 50
@@ -83,5 +84,5 @@ def records_csv(con, filters):
     writer = csv.writer(out, lineterminator="\n")
     writer.writerow([name for _, name in _COLUMNS])
     for e in _entries(con, filters):
-        writer.writerow(["" if e.get(k) is None else e[k] for k, _ in _COLUMNS])
+        writer.writerow(["" if e.get(k) is None else safe_cell(e[k]) for k, _ in _COLUMNS])
     return out.getvalue()

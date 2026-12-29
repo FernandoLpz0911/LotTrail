@@ -3,12 +3,12 @@ import { ErrorFilled, CheckmarkFilled, WarningAltFilled, Close } from '@carbon/i
 import FileSteps from './FileSteps.jsx'
 import './FileRow.css'
 
-// One row of the Files list. Props: file (FileStatus or FileRow), onCheck, onChooseAnother, onSee, onDelete.
+// One row of the Files list. Props: file (FileStatus or FileRow), onCheck, onChange, onChooseAnother, onSee, onDelete.
 // With onDelete, the status icon turns into an X on hover or keyboard focus.
-export default function FileRow({ file, onCheck, onChooseAnother, onSee, onDelete }) {
+export default function FileRow({ file, onCheck, onChange, onChooseAnother, onSee, onDelete }) {
   const { source_file: name, status, sentence, steps = [], error } = file
   return (
-    <li className={`file-row file-row-${status}`} style={{ display: 'flex', gap: '1rem', alignItems: 'center', padding: '1rem 0', borderBottom: '1px solid #c6c6c6' }}>
+    <li className={`file-row file-row-${status}`} style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center', padding: '1rem 0', borderBottom: '1px solid #c6c6c6' }}>
       {onDelete && status !== 'working' ? (
         <button type="button" className="file-row-delete" aria-label={`Remove ${name}`} title="Remove this file"
           onClick={() => onDelete(file)}>
@@ -29,7 +29,7 @@ export default function FileRow({ file, onCheck, onChooseAnother, onSee, onDelet
         </span>
       )}
       <strong>{name}</strong>
-      <div style={{ flex: 1 }}>
+      <div style={{ flex: '1 1 12rem' }}>
         <div role={status === 'error' ? 'alert' : 'status'}>
           {status === 'error' && error ? `${error.message} ${error.fix}` : sentence}
         </div>
@@ -37,6 +37,7 @@ export default function FileRow({ file, onCheck, onChooseAnother, onSee, onDelet
       </div>
       {status === 'error' && <button type="button" className="link-btn" onClick={() => onChooseAnother?.()}>Choose another</button>}
       {status === 'needs_check' && <button type="button" className="link-btn" aria-label={`Answer questions about ${name}`} onClick={() => onCheck?.(file)}>Answer questions</button>}
+      {status === 'ready' && onChange && <button type="button" className="link-btn" aria-label={`Change answers for ${name}`} onClick={() => onChange(file)}>Change answers</button>}
       {status === 'ready' && onSee && <button type="button" className="link-btn" onClick={() => onSee(file)}>See the file</button>}
     </li>
   )

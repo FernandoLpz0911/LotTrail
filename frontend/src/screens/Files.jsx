@@ -100,6 +100,7 @@ export default function Files({ go, params }) {
           <FileRow key={r.file_id} file={r}
             onChooseAnother={() => { setRows(rows.filter((x) => x !== r)); input.current.click() }}
             onCheck={() => go('check', { fileId: r.file_id })}
+            onChange={() => go('check', { fileId: r.file_id })}
             onSee={() => go('seefile', { fileId: r.file_id })}
             onDelete={remove} />
         ))}

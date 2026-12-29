@@ -9,7 +9,7 @@ WORTH = {"same_machine_window", "same_stop"}
 
 def lot_timeline(con, lot, window_hours):
     from .pipeline import UserError
-    entries = store.all_entries(con)
+    entries = store.entries_around(con, lot, window_hours)
     mine = [e for e in entries if e["lot"] == lot and e.get("time") and e.get("machine")]
     if not mine:
         raise UserError("No machine records were found for that lot.", "Check the lot number and try again.", 404)

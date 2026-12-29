@@ -58,8 +58,9 @@ export const api = {
     return done
   },
   fileStatus: (fileId) => call('GET', `/files/${fileId}/status`),
-  async sendAnswers(fileId, answers) {
-    const saved = await call('POST', `/files/${fileId}/answers`, { answers })
+  fileQuestions: (fileId) => call('GET', `/files/${fileId}/questions`),
+  async sendAnswers(fileId, answers, columns = []) {
+    const saved = await call('POST', `/files/${fileId}/answers`, { answers, columns })
     uploadResults.delete(fileId)
     store(() => sessionStorage.removeItem(KEY(fileId)))
     return saved

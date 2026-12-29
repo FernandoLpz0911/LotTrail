@@ -14,7 +14,7 @@ from pathlib import Path
 
 from rapidfuzz import process as fuzz_process
 
-from backend import build, formats, granite, progress, reader, records, review, risk, store, types
+from backend import build, export, formats, granite, progress, reader, records, review, risk, store, types
 
 STEP_TITLES = {"header": "Found the header", "granite": "Asked IBM Granite",
                "cleaning": "Cleaned the values", "records": "Built the records"}
@@ -41,15 +41,16 @@ def data_dir():
     return d
 
 
-_con = None
-_upload_lock = threading.Lock()
+_local = threading.local()
+_lock = threading.RLock()  # one change to the saved files and layouts at a time
 
 
 def con():
-    global _con
-    if _con is None:
-        _con = store.connect(str(data_dir() / "wrapper.db"))
-    return _con
+    """This thread's own connection. Sharing one let a read land in the middle of someone else's save."""
+    path = str(data_dir() / "wrapper.db")
+    if getattr(_local, "path", None) != path:
+        _local.con, _local.path = store.connect(path), path
+    return _local.con
 
 
 def _record_path(file_id):
@@ -64,22 +65,35 @@ def _load(file_id):
 
 
 def _save(rec):
-    _record_path(rec["file_id"]).write_text(json.dumps(rec))
+    _write(_record_path(rec["file_id"]), rec)
+
+
+def _write(path, data):
+    """Write to the side and swap it in, so nobody reads half a file."""
+    new = path.with_name(path.name + ".new")
+    new.write_text(json.dumps(data))
+    new.replace(path)
 
 
 def delete_file(file_id):
     """Remove one file and everything saved from it. Saved layouts stay, so its look-alikes stay automatic."""
-    rec = _load(file_id)
-    store.delete_file(con(), file_id)
-    upload = Path(rec.get("path") or "")
-    if upload.is_file() and upload.parent == data_dir() / "uploads":
-        upload.unlink()
-    _record_path(file_id).unlink()
+    with _lock:
+        rec = _load(file_id)
+        store.delete_file(con(), file_id)
+        upload = Path(rec.get("path") or "")
+        if upload.is_file() and upload.parent == data_dir() / "uploads":
+            upload.unlink()
+        _record_path(file_id).unlink()
     return {"deleted": file_id}
 
 
 def _all_records():
-    recs = [json.loads(p.read_text()) for p in (data_dir() / "files").glob("f*.json")]
+    recs = []
+    for p in (data_dir() / "files").glob("f*.json"):
+        try:
+            recs.append(json.loads(p.read_text()))
+        except FileNotFoundError:
+            pass  # removed while the list was being read
     return sorted(recs, key=lambda r: int(r["file_id"][1:]))
 
 
@@ -112,9 +126,10 @@ def save_upload(filename, content):
 
 
 def read_upload(filename, content):
-    """Save and read one upload. One at a time, so two files never get the same ID."""
-    with _upload_lock:
-        return process(save_upload(filename, content))
+    """Save and read one upload. Numbering is one at a time, so two files never get the same ID."""
+    with _lock:
+        rec = save_upload(filename, content)
+    return process(rec)
 
 
 def process(rec):
@@ -179,12 +194,11 @@ def _save_exchanges(log):
 def _recognized(rec, table, match):
     fmt = next(f for f in formats.load_formats(str(data_dir() / "formats")) if f["format_id"] == match["format_id"])
     mapping = {h: fmt["mapping"].get(match["header_map"].get(h), "extra") for h in table["headers"]}
-    file_fmt = dict(fmt, headers=table["headers"], mapping=mapping)
     rec.update({"recognized": True, "format_id": fmt["format_id"], "new_columns": match["new_columns"],
                 "questions": [], "fell_back": False, "granite_used": False,
                 "matched": [{"position": i, "header": h, "field": mapping[h], "decided_by": "format"}
                             for i, h in enumerate(table["headers"])]})
-    _build_and_store(rec, table, file_fmt, columns_right=None)
+    _build_and_store(rec, table, dict(fmt, headers=table["headers"], mapping=mapping), columns_right=None)
     return file_result(rec)
 
 
@@ -196,19 +210,77 @@ def _field_of_question(q, labels_by_pos):
     return labels_by_pos.get(q["positions"][0])
 
 
-def apply_answers(file_id, answers):
+def file_questions(file_id):
+    """What Check shows. After a file is saved it carries the earlier answers, so they can be changed."""
     rec = _load(file_id)
-    if rec["status"] != "needs_check":
-        raise UserError("This file has no questions waiting.", "Go back to Files.")
-    given = {a["question_id"]: a.get("value") for a in answers}
+    if rec["status"] not in ("needs_check", "ready"):
+        raise UserError("This file has nothing to check.", "Go back to Files.")
+    earlier = rec.get("answers") or {}
+    questions = [dict(q, preselected=earlier.get(q["question_id"], q["preselected"]))
+                 for q in rec.get("questions", [])]
+    return dict(file_result(rec), questions=questions)
+
+
+def _moved_columns(rec, columns):
+    """The matched columns, with the ones the person corrected."""
+    matched = [dict(m) for m in rec["matched"]]
+    by_position = {m["position"]: m for m in matched}
+    for c in columns or []:
+        m = by_position.get(c.get("position"))
+        if m is None or c.get("field") not in granite.FIELDS:
+            raise UserError("One of the column choices is not on the list.", "Pick again, then press Save.")
+        if m["field"] != c["field"]:
+            m.update(field=c["field"], decided_by="person")
+    return matched
+
+
+def apply_answers(file_id, answers, columns=None):
+    with _lock:
+        rec = _load(file_id)
+        if rec["status"] not in ("needs_check", "ready"):
+            raise UserError("This file has no questions waiting.", "Go back to Files.")
+        if rec.get("recognized"):
+            return _correct_recognized(rec, columns)
+        return _save_answers(rec, answers, columns)
+
+
+def _saved(rec):
+    return {"file_id": rec["file_id"], "format_id": rec["format_id"], "entries": rec["entries"],
+            "held": rec["held"], "data_rows": rec["data_rows"], "status": "ready"}
+
+
+def _correct_recognized(rec, columns):
+    """A look-alike file whose columns were wrong gets a layout of its own."""
+    matched = _moved_columns(rec, columns)
+    mapping = _one_column_per_field({m["header"]: m["field"] for m in matched})
+    old = next((f for f in formats.load_formats(str(data_dir() / "formats"))
+                if f["format_id"] == rec["format_id"]), {})
+    fmt = {"name": rec["source_file"], "headers": [m["header"] for m in matched], "mapping": mapping,
+           "value_rules": old.get("value_rules", {}), "created_at": _now()}
+    table = reader.read_table(rec["path"], rec["source_file"])
+    built = build.build_entries(table, fmt, rec["file_id"])
+    rec["format_id"] = formats.save_format(fmt, str(data_dir() / "formats"))["format_id"]
+    rec.update(matched=matched, started=time.time())
+    _build_and_store(rec, table, fmt, columns_right=None, built=built)
+    _save_known(rec["format_id"], rec["file_id"])
+    return _saved(rec)
+
+
+def _save_answers(rec, answers, columns):
+    file_id = rec["file_id"]
+    given = {a.get("question_id"): a.get("value") for a in answers}
+    matched = _moved_columns(rec, columns)
     headers = [p["header"] for p in rec["profiles"]]
     labels_by_pos = {lb["position"]: lb.get("field") for lb in rec["labels"]}
-    mapping = {headers[m["position"]]: m["field"] for m in rec["matched"]}
+    mapping = {headers[m["position"]]: m["field"] for m in matched}
     rules = {}
     for q in rec["questions"]:
         value = given.get(q["question_id"])
         if value is None:
             raise UserError("Some questions have no answer yet.", "Answer every question, then press Save.")
+        if value not in [c["value"] for c in q["choices"]]:
+            raise UserError(f'"{value}" is not one of the answers to "{q["title"]}"',
+                            "Pick one of the answers shown, then press Save.")
         field = _field_of_question(q, labels_by_pos)
         if q["kind"] in ("unsure", "type_conflict"):
             mapping[headers[q["positions"][0]]] = value
@@ -226,29 +298,44 @@ def apply_answers(file_id, answers):
                     rules.setdefault(field, {}).update({v: merge["name"] for v in merge["values"] if v != merge["name"]})
     for h in headers:
         mapping.setdefault(h, "extra")
-    mapping = _one_column_per_field(headers, mapping)
-
-    fmt = formats.save_format({"name": rec["source_file"], "headers": headers, "mapping": mapping,
-                               "value_rules": rules, "created_at": _now()}, str(data_dir() / "formats"))
-    rec["format_id"] = fmt["format_id"]
+    fmt = {"name": rec["source_file"], "headers": headers, "mapping": _one_column_per_field(mapping),
+           "value_rules": rules, "created_at": _now()}
+    if rec.get("format_id"):
+        fmt["format_id"] = rec["format_id"]  # a correction replaces the layout saved the first time
     right = sum(1 for i, h in enumerate(headers) if labels_by_pos.get(i) == mapping[h])
+    # Build first. If the file can't be read with these answers, no layout is saved.
     table = reader.read_table(rec["path"], rec["source_file"])
-    _build_and_store(rec, table, fmt, columns_right=right)
-    rec["checked"] = len(rec["questions"])
-    _save(rec)
-    _save_known(fmt["format_id"], rec["file_id"])
-    return {"file_id": file_id, "format_id": fmt["format_id"], "entries": rec["entries"],
-            "held": rec["held"], "data_rows": rec["data_rows"], "status": "ready"}
+    built = build.build_entries(table, fmt, file_id)
+    corrected = rec["status"] == "ready"
+    if corrected:
+        rec["started"] = time.time()
+    fmt = formats.save_format(fmt, str(data_dir() / "formats"))
+    rec.update(format_id=fmt["format_id"], matched=matched, answers=given, checked=len(rec["questions"]))
+    _build_and_store(rec, table, fmt, columns_right=right, built=built)
+    _save_known(fmt["format_id"], file_id)
+    if corrected:
+        _rebuild_lookalikes(fmt)
+    return _saved(rec)
 
 
-def _one_column_per_field(headers, mapping):
-    seen = set()
-    for h in headers:
-        f = mapping[h]
-        if f != "extra":
-            if f in seen:
-                mapping[h] = "extra"
-            seen.add(f)
+def _rebuild_lookalikes(fmt):
+    """Files read with a layout that was just corrected are read again."""
+    for rec in _all_records():
+        if rec.get("recognized") and rec.get("format_id") == fmt["format_id"] and rec["status"] == "ready":
+            table = reader.read_table(rec["path"], rec["source_file"])
+            match = formats.match_format(table["headers"], [fmt])
+            if match["matched"]:
+                rec["started"] = time.time()
+                _recognized(rec, table, match)
+
+
+def _one_column_per_field(mapping):
+    by_field = {}
+    for header, field in mapping.items():
+        if field != "extra" and field in by_field:
+            raise UserError(f'"{by_field[field]}" and "{header}" can\'t both be the {export.SHOWN[field].lower()}.',
+                            "Change one of them to Extra detail, then press Save.")
+        by_field[field] = header
     return mapping
 
 
@@ -259,9 +346,8 @@ def _known_path(format_id):
 
 
 def _save_known(format_id, file_id):
-    vals = {f: sorted({e[f] for e in store.all_entries(con()) if e["file_id"] == file_id and e.get(f)})
-            for f in KNOWN_FIELDS}
-    _known_path(format_id).write_text(json.dumps(vals))
+    entries = store.file_entries(con(), file_id)
+    _write(_known_path(format_id), {f: sorted({e[f] for e in entries if e.get(f)}) for f in KNOWN_FIELDS})
 
 
 def _unseen(rec, entries):
@@ -278,16 +364,15 @@ def _unseen(rec, entries):
     return [{"field": f, "value": v, "count": n} for (f, v), n in counts.items()]
 
 
-def _build_and_store(rec, table, fmt, columns_right):
+def _build_and_store(rec, table, fmt, columns_right, built=None):
     file_id = rec["file_id"]
     _set_step(rec, "cleaning")
     t0 = time.time()
-    built = build.build_entries(table, fmt, file_id)
+    built = built or build.build_entries(table, fmt, file_id)
     rec["timings"]["cleaning"] = round(time.time() - t0, 2)
     _set_step(rec, "records")
     t0 = time.time()
-    store.save_entries(con(), built["entries"])
-    store.save_held(con(), built["held"])
+    store.replace_file(con(), file_id, built["entries"], built["held"])
     rec["timings"]["records"] = round(time.time() - t0, 2)
 
     exchanges = store.exchanges(con(), file_id)
@@ -399,7 +484,7 @@ def file_parts(file_id):
     if fmt and rec.get("recognized"):
         # The saved format is keyed by the first file's headers; this file may spell them differently.
         fmt = dict(fmt, mapping={m["header"]: m["field"] for m in rec.get("matched", [])})
-    entries = [e for e in store.all_entries(con()) if e["file_id"] == file_id]
+    entries = store.file_entries(con(), file_id)
     held = [h for h in store.held_rows(con()) if h["file_id"] == file_id]
     return table, fmt, rec.get("matched", []), entries, held
 
@@ -412,7 +497,7 @@ LOT_LIKE = re.compile(r"^[A-Za-z0-9-]{1,12}$")
 MAX_QUESTION = 300
 VALUE_SEARCH_MAX = 60   # longer text, or text with line breaks, is a message for Granite
 VALUE_SEARCH_LIMIT = 50
-_SKIP_KEYS = {"entry_id", "file_id", "source_row", "original_row", "extras"}
+_SKIP_KEYS = {"entry_id", "file_id", "source_row", "original_row", "extra"}
 
 
 def value_matches(text, entries):
@@ -427,7 +512,7 @@ def value_matches(text, entries):
         # Column names come from the file as written; cleaned values (a reformatted date)
         # only name their field when no original cell matched.
         where, exact = [], False
-        raw = list((e.get("original_row") or {}).items()) + list((e.get("extras") or {}).items())
+        raw = list((e.get("original_row") or {}).items()) + list((e.get("extra") or {}).items())
         clean = [(k, v) for k, v in e.items() if k not in _SKIP_KEYS]
         for group in (raw, clean):
             if where:
@@ -467,7 +552,7 @@ def find(text):
         raise UserError("Type a lot number or paste the buyer's message.", "Then press Find.")
     lots = store.lot_numbers(con())
     if text not in lots and "\n" not in text and len(text) <= VALUE_SEARCH_MAX:
-        matches = value_matches(text, store.all_entries(con()))
+        matches = value_matches(text, store.entries_with(con(), text))
         if matches["total"]:
             return {"reading": None, "history": None, "links": [], "lots_in_week": 0, "closest": [],
                     "matches": matches}
@@ -485,7 +570,8 @@ def find(text):
                 "matches": None}
     if reading["source"] == "typed":
         reading["part"] = history.get("part")
-    found = risk.find_links(lot, store.all_entries(con()), window_hours=settings()["window_hours"])
+    hours = settings()["window_hours"]
+    found = risk.find_links(lot, store.entries_around(con(), lot, hours), window_hours=hours)
     return {"reading": reading, "history": history, "links": found["links"],
             "lots_in_week": found["lots_in_week"], "closest": [], "matches": None}
 
@@ -494,7 +580,8 @@ def draft(lot, reading):
     history = store.lot_history(con(), lot) if lot else None
     if not history:
         raise UserError("No records were found for that lot.", "Find the lot first, then draft the reply.", 404)
-    found = risk.find_links(lot, store.all_entries(con()), window_hours=settings()["window_hours"])
+    hours = settings()["window_hours"]
+    found = risk.find_links(lot, store.entries_around(con(), lot, hours), window_hours=hours)
     log = []
     out = granite.draft_reply(reading, history, found, log=log)
     _save_exchanges(log)
@@ -527,5 +614,5 @@ def save_settings(new):
             s["hand_time_minutes"] = None if v in (None, "") else max(0.0, float(v))
         except (TypeError, ValueError):
             raise UserError("The hand time must be a number of minutes.", "Type a number like 45, or leave it empty.")
-    (data_dir() / "settings.json").write_text(json.dumps(s))
+    _write(data_dir() / "settings.json", s)
     return s

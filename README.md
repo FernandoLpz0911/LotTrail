@@ -16,7 +16,8 @@ buyer's message.
 1. Read the file. IBM Granite sees only the column names and a few sample values, and
    suggests what each column means.
 2. Ask when unsure. A person answers a few plain questions. The layout is remembered, so the
-   next file like it needs none.
+   next file like it needs none. "Change answers" on the file list fixes a wrong answer, and
+   files read with the same layout are read again.
 3. Hold back what can't be read. A row with an unreadable time or a missing lot number is
    set aside with the reason, never guessed.
 4. Answer the buyer. Paste the message to see the lot's machine, time, operator and stop
@@ -61,6 +62,8 @@ cd frontend && npm test && npm run lint
 
 - There are no accounts. Everyone using the same server sees the same files.
 - Uploads are limited to 5 MB.
+- In a downloaded CSV, a cell that starts like a formula gets a leading apostrophe so a
+  spreadsheet shows it as text. The original file is always available unchanged.
 
 ## License
 
