@@ -70,6 +70,8 @@ def _saved(rec):
 def _correct_recognized(rec, columns):
     """A look-alike file whose columns were wrong gets a layout of its own."""
     matched = _moved_columns(rec, columns)
+    if matched == rec["matched"]:
+        return _saved(rec)
     mapping = _one_column_per_field({m["header"]: m["field"] for m in matched})
     old = next((f for f in formats.load_formats(str(data_dir() / "formats"))
                 if f["format_id"] == rec["format_id"]), {})

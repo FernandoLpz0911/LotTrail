@@ -95,6 +95,13 @@ def test_correcting_a_recognized_file_leaves_the_first_one_alone(client):
     assert None not in steps[first["file_id"]] and steps[second["file_id"]] == {None}
 
 
+def test_saving_a_recognized_file_unchanged_adds_no_layout(client, tmp_path):
+    save(client, upload(client, "shift1_log.csv"))
+    second = upload(client, "shift2_export.csv")
+    assert save(client, second).json()["format_id"] == "fmt1"
+    assert [p.name for p in (tmp_path / "formats").glob("fmt?.json")] == ["fmt1.json"]
+
+
 def test_reads_never_fail_while_files_are_being_saved(client):
     first = upload(client, "shift1_log.csv")
     save(client, first)
