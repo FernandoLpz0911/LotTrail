@@ -7,9 +7,9 @@ counters). Entries, held rows, Granite exchanges and counters live in SQLite.
 """
 import json
 import os
+import re
 import threading
 import time
-import re
 from datetime import datetime
 from pathlib import Path
 

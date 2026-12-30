@@ -6,8 +6,16 @@ from pathlib import Path
 
 from backend import formats, granite, progress, reader, review, types
 from backend.pipeline.core import (
-    UserError, _build_and_store, _fail, _lock, _next_file_id, _save,
-    _save_exchanges, _set_step, data_dir)
+    UserError,
+    _build_and_store,
+    _fail,
+    _lock,
+    _next_file_id,
+    _save,
+    _save_exchanges,
+    _set_step,
+    data_dir,
+)
 from backend.pipeline.views import file_result
 
 
