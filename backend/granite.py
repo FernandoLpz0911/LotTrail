@@ -172,13 +172,20 @@ LABEL_SCHEMA = {
 
 _PRIVATE = {"op", "oper", "operator", "operators", "employee", "emp", "worker", "name", "badge", "initials",
             "inspector", "inspected", "supervisor", "lead", "signed", "note", "notes", "comment", "comments",
-            "remark", "remarks"}
+            "remark", "remarks", "employees", "user", "username", "tech", "technician", "technicians",
+            "welder", "machinist", "by"}
+
+
+def _private_words(header):
+    """The words that hint at people or notes. OperatorName and Operator Name count the same."""
+    split = re.sub(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", header).lower()
+    return set(re.sub(r"[^a-z]", " ", split).split()) & _PRIVATE
 
 
 def _samples_to_send(p):
     """Samples from a column that may name people go out as a pattern: OP-411 becomes AA-000."""
     samples = p["samples"][:5]
-    if not set(re.sub(r"[^a-z]", " ", p["header"].lower()).split()) & _PRIVATE:
+    if not _private_words(p["header"]):
         return samples
     hidden = ("".join("0" if c.isdigit() else ("A" if c.isupper() else "a") if c.isalpha() else c for c in s)
               for s in samples)
@@ -283,9 +290,13 @@ MERGE_SCHEMA = {
 
 
 def propose_merges(profiles, labels, file_id, log=None):
-    """Job 2, only on columns labeled machine, step or part. Returns (list of MergeProposal, fell_back)."""
+    """Job 2, only on columns labeled machine, step or part. Returns (list of MergeProposal, fell_back).
+
+    Merging needs the real values, so a column that may name people is left out.
+    """
     wanted = {lb["position"] for lb in labels if lb.get("field") in ("machine", "step", "part")}
-    targets = [p for p in profiles if p["position"] in wanted and p.get("distinct")]
+    targets = [p for p in profiles if p["position"] in wanted and p.get("distinct")
+               and not _private_words(p["header"]) - {"name"}]  # Machine Name is not a person
     if is_demo():
         canned = _canned("granite_job2.json")
         out = [m for m in canned for p in targets

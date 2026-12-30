@@ -136,7 +136,7 @@ export default function Files({ go, params }) {
         </p>
       )}
       {error && <p role="alert">{error.message} {error.fix}</p>}
-      <p className="subtle">Only column names and a few sample values are sent to Granite. Operator names and notes are hidden first.</p>
+      <p className="subtle">Granite is sent the column names, a few sample values, and the machine, step and part names. Columns that look like operator names or notes are hidden first.</p>
       <Modal danger size="xs" className="files-remove" open={!!pending} modalHeading={`Remove ${pending?.source_file}?`}
         primaryButtonText="Remove file" secondaryButtonText="Keep it"
         onRequestClose={() => setPending(null)} onRequestSubmit={confirmRemove}

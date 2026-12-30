@@ -97,6 +97,19 @@ def test_people_are_hidden_from_granite():
 
     assert sent("Op", "OP-411", "OP-420") == ["AA-000"]
     assert sent("Employee Name", "Ana Ruiz", "José Li") == ["Aaa Aaaa", "Aaaa Aa"]
+    assert sent("OperatorName", "Ana Ruiz") == sent("OPName", "Ana Ruiz") == ["Aaa Aaaa"]
+    assert sent("Process Engineer Name", "Ana Ruiz") == sent("Checked By", "Ana Ruiz") == ["Aaa Aaaa"]
     assert sent("Notes", "ask Sam") == ["aaa Aaa"]
     assert sent("Mach", "Press 3") == ["Press 3"]
     assert sent("Shop", "East") == ["East"]
+
+
+def test_a_people_column_labeled_as_a_step_is_not_sent_for_merging(monkeypatch):
+    monkeypatch.setenv("MOCK_GRANITE", "0")
+    asked = []
+    monkeypatch.setattr(granite, "_ask", lambda job, file_id, system, user, *a, **k: asked.append(user))
+    profiles = [{"position": 0, "header": "Op", "distinct": ["Ana Ruiz"]},
+                {"position": 1, "header": "Machine Name", "distinct": ["Press 3", "P3"]}]
+    labels = [{"position": 0, "field": "step"}, {"position": 1, "field": "machine"}]
+    granite.propose_merges(profiles, labels, "f1")
+    assert len(asked) == 1 and "Press 3" in asked[0]
