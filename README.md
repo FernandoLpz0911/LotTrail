@@ -60,6 +60,20 @@ the watsonx values and set `MOCK_GRANITE=0`.
 cd frontend && npm test && npm run lint
 ```
 
+## Design notes
+
+The main decision was what the program is not allowed to guess. A wrong history in a reply to a
+buyer is worse than no answer, so the model only suggests what a column means, a person confirms
+it, and any row that can't be read is held with its reason instead of filled in. Every fact on a
+screen carries the file and row it came from, which is also the thing to show in a demo.
+
+Storage is SQLite, with all state in the database. Postgres was the other option, but it adds a
+server that a single-shop tool doesn't need. Keeping the data in JSON files was simpler still, but
+it wouldn't fix slow search or the half-saved layouts, so the database earns its place.
+
+What I would do next: accounts so separate shops don't share one list of files, several shops on
+one server, and a live feed from the machines instead of uploaded spreadsheets.
+
 ## Known limits
 
 - There are no accounts. Everyone using the same server sees the same files.
