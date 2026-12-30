@@ -13,9 +13,10 @@ buyer's message.
 
 ## How it works
 
-1. Read the file. IBM Granite sees only the column names and a few sample values, and
-   suggests what each column means. Values in columns that look like people's names or notes
-   are sent as a pattern, so OP-411 goes out as AA-000.
+1. Read the file. IBM Granite sees the column names, a few sample values, and the
+   machine, step and part names. It suggests what each column means and which spellings are the
+   same thing. Values in columns that look like people's names or notes are sent as a pattern,
+   so OP-411 goes out as AA-000.
 2. Ask when unsure. A person answers a few plain questions. The layout is remembered, so the
    next file like it needs none. "Change answers" on the file list fixes a wrong answer, and
    files read with the same layout are read again.
@@ -24,7 +25,7 @@ buyer's message.
    and undo it. The original cell is kept.
 4. Answer the buyer. Paste the message to see the lot's machine, time, operator and stop
    codes, each with the file and row it came from, plus other lots worth checking. Granite
-   drafts a reply from those records only.
+   drafts a reply from those records only, so for this step it does see the operator ID.
 5. Ask your records. "Press 3 stops last week" becomes filters you can see and change. Granite
    may only use machines, shifts and stop codes that are in the records. In the demo, or if
    Granite fails, plain rules read the question instead.
@@ -67,9 +68,9 @@ buyer is worse than no answer, so the model only suggests what a column means, a
 it, and any row that can't be read is held with its reason instead of filled in. Every fact on a
 screen carries the file and row it came from, which is also the thing to show in a demo.
 
-Storage is SQLite, with all state in the database. Postgres was the other option, but it adds a
-server that a single-shop tool doesn't need. Keeping the data in JSON files was simpler still, but
-it wouldn't fix slow search or the half-saved layouts, so the database earns its place.
+The records are in SQLite. Postgres was the other option, but it adds a server that a single-shop
+tool doesn't need. Saved layouts, settings and each file's status are small JSON files next to the
+database.
 
 What I would do next: accounts so separate shops don't share one list of files, several shops on
 one server, and a live feed from the machines instead of uploaded spreadsheets.
