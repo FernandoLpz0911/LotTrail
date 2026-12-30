@@ -26,10 +26,14 @@ def normalize_time(text):
 
 
 def _quantity(text):
-    return int(text) if re.fullmatch(r"-?\d+", text) else None
+    """Whole numbers, also written as 1,200 or 1200.0. None for anything else."""
+    if not re.fullmatch(r"-?(\d+|\d{1,3}(,\d{3})+)(\.0+)?", text):
+        return None
+    return int(text.split(".")[0].replace(",", ""))
 
 
-def build_entries(table, fmt, file_id):
+def build_entries(table, fmt, file_id, typed=None):
+    """typed holds what a person filled in for cells that could not be read, as {row: {field: value}}."""
     headers, mapping = table["headers"], fmt["mapping"]
     rules = fmt.get("value_rules", {})
     col = {}  # field -> index of its (first) column
@@ -41,13 +45,14 @@ def build_entries(table, fmt, file_id):
     for cells, src in zip(table["rows"], table["source_rows"]):
         cells = list(cells) + [""] * (len(headers) - len(cells))
         original = dict(zip(headers, cells))
+        filled = (typed or {}).get(src, {})
         reason = None
         vals = {}
         if not any(c.strip() for c in cells):
             reason = "empty"
         else:
             for f, i in col.items():
-                v = cells[i].strip()
+                v = filled.get(f) or cells[i].strip()
                 r = rules.get(f)
                 if r:
                     if v in r:
@@ -63,7 +68,7 @@ def build_entries(table, fmt, file_id):
                 reason = "no_lot"
             else:
                 # A file with no time column keeps its rows untimed; only an unreadable time cell holds one back.
-                vals["time"] = normalize_time(cells[col["time"]]) if "time" in col else None
+                vals["time"] = normalize_time(filled.get("time") or cells[col["time"]]) if "time" in col else None
                 if "time" in col and vals["time"] is None:
                     reason = "bad_time"
         if reason:
@@ -77,7 +82,10 @@ def build_entries(table, fmt, file_id):
         e["extra"] = {h: original[h] for h in headers if mapping.get(h, "extra") == "extra"}
         e.update(source_file=table["source_file"], file_id=file_id, source_row=src, original_row=original)
         raw = lambda f: original[headers[col[f]]]
-        e["changed"] = [f for f in col if ("" if e[f] is None else str(e[f])) != raw(f)]
+        e["changed"] = [f for f in col if ("" if e[f] is None else str(e[f])) != raw(f)
+                        and not (f == "quantity" and e[f] is None)]
+        if any(f in col for f in filled):
+            e["typed"] = [f for f in filled if f in col]
         entries.append(e)
     return {"entries": entries, "held": held, "values_cleaned": cleaned,
             "unseen_values": [{"field": f, "value": v, "count": n} for (f, v), n in unseen.items()]}

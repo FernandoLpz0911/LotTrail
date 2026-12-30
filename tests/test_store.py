@@ -61,26 +61,29 @@ def test_connect_uses_wal(con):
     assert con.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
 
 
-def test_reads_and_writes_survive_concurrency(con):
+def test_reads_and_writes_survive_concurrency(con, tmp_path):
     # Reproduces an upload landing while someone reads the records: many threads write and
-    # read at once. Before WAL and the lock this raised "database is locked" and 500s.
+    # read at once, each on its own connection as in the app.
+    path = str(tmp_path / "w.db")
     errors = []
     start = threading.Barrier(16)
 
     def writer(n):
         start.wait()
         try:
+            own = connect(path)
             for r in range(5):
-                save_entries(con, [entry(f"f{n}", r, str(n), f"2021-05-04T10:0{r}", f"{n}.csv")])
+                save_entries(own, [entry(f"f{n}", r, str(n), f"2021-05-04T10:0{r}", f"{n}.csv")])
         except Exception as exc:  # noqa: BLE001 - the test is about there being none
             errors.append(exc)
 
     def reader():
         start.wait()
         try:
+            own = connect(path)
             for _ in range(5):
-                all_entries(con)
-                lot_numbers(con)
+                all_entries(own)
+                lot_numbers(own)
         except Exception as exc:  # noqa: BLE001
             errors.append(exc)
 

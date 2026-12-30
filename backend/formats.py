@@ -21,12 +21,15 @@ def _format_number(format_id):
 
 
 def save_format(fmt, folder):
+    """Save a layout. One that already has a format_id replaces the saved copy."""
     os.makedirs(folder, exist_ok=True)
     numbers = [_format_number(f[:-5]) for f in os.listdir(folder)
                if re.match(r"fmt\d+\.json$", f)]
-    saved = dict(fmt, format_id=f"fmt{max(numbers, default=0) + 1}")
-    with open(os.path.join(folder, saved["format_id"] + ".json"), "w", encoding="utf-8") as f:
+    saved = dict(fmt, format_id=fmt.get("format_id") or f"fmt{max(numbers, default=0) + 1}")
+    path = os.path.join(folder, saved["format_id"] + ".json")
+    with open(path + ".new", "w", encoding="utf-8") as f:
         json.dump(saved, f, indent=2)
+    os.replace(path + ".new", path)
     return saved
 
 
@@ -42,31 +45,34 @@ def load_formats(folder):
 
 
 def _match_one(headers, fmt):
-    header_map = {}
-    left = list(headers)
-    for fmt_header in fmt["headers"]:
-        best, best_score = None, 0
-        for h in left:
-            score = fuzz.ratio(_key(h), _key(fmt_header))
-            if score > best_score:
-                best, best_score = h, score
-        if best is not None and best_score >= THRESHOLD:
-            header_map[best] = fmt_header
-            left.remove(best)
-        elif fmt["mapping"][fmt_header] != "extra":
-            return _no_match()
+    # Closest pairs first, so "Time" is not taken by "Time 2" when both are there.
+    pairs = sorted(((fuzz.ratio(_key(h), _key(f)), h == f, -i, -j, h, f)
+                    for i, f in enumerate(fmt["headers"]) for j, h in enumerate(headers)), reverse=True)
+    header_map, total = {}, 0
+    for score, _, _, _, h, f in pairs:
+        if score < THRESHOLD:
+            break
+        if h not in header_map and f not in header_map.values():
+            header_map[h] = f
+            total += score
+    missing = [f for f in fmt["headers"] if f not in header_map.values()]
+    if any(fmt["mapping"][f] != "extra" for f in missing):
+        return _no_match(), 0
+    new = [h for h in headers if h not in header_map]
     return {
         "matched": True,
         "format_id": fmt["format_id"],
         "header_map": header_map,
-        "new_columns": [h for h in headers if h not in header_map],
-        "missing_columns": [h for h in fmt["headers"] if h not in header_map.values()],
-    }
+        "new_columns": new,
+        "missing_columns": missing,
+    }, total / (len(header_map) + len(missing) + len(new))
 
 
 def match_format(headers, formats):
+    """The saved layout closest to these headers. When two are equally close, the newer one."""
+    best, best_score = _no_match(), 0
     for fmt in formats:
-        result = _match_one(headers, fmt)
-        if result["matched"]:
-            return result
-    return _no_match()
+        result, score = _match_one(headers, fmt)
+        if result["matched"] and score >= best_score:
+            best, best_score = result, score
+    return best

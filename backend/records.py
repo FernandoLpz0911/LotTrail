@@ -3,6 +3,9 @@ import csv
 import io
 import json
 
+from backend.export import safe_cell
+from backend.questions import ANY_STOP
+
 PAGE_SIZE = 50
 _COLUMNS = [("lot", "Lot number"), ("part", "Part number"), ("quantity", "Quantity"), ("time", "Time"),
             ("machine", "Machine"), ("operator", "Operator"), ("shift", "Shift"), ("step", "Process step"),
@@ -20,7 +23,9 @@ def _where(filters):
         if filters.get(key):
             parts.append(f"json_extract(body,'$.{key}') = ?")
             args.append(filters[key])
-    if filters.get("stop"):
+    if filters.get("stop") == ANY_STOP:
+        parts.append("coalesce(json_extract(body,'$.alarm'), '') != ''")
+    elif filters.get("stop"):
         parts.append("json_extract(body,'$.alarm') = ?")
         args.append(filters["stop"])
     if filters.get("date_from"):
@@ -49,6 +54,12 @@ def _entries(con, filters, limit=None, offset=0):
     return [json.loads(r[0]) for r in con.execute(sql, args)]
 
 
+def filter_options(con):
+    low, high = con.execute("SELECT MIN(substr(time,1,10)), MAX(substr(time,1,10)) FROM entries").fetchone()
+    return {"machine": _distinct(con, "machine"), "shift": _distinct(con, "shift"),
+            "stop": _distinct(con, "alarm"), "date_min": low, "date_max": high}
+
+
 def query_records(con, filters, page):
     page = max(1, int(page or 1))
     total = con.execute("SELECT COUNT(*) FROM entries").fetchone()[0]
@@ -61,13 +72,11 @@ def query_records(con, filters, page):
         where, args = _where(filters)
         matching = con.execute(f"SELECT COUNT(*) FROM entries{where}", args).fetchone()[0]
         rows = _entries(con, filters, PAGE_SIZE, (page - 1) * PAGE_SIZE)
-    low, high = con.execute("SELECT MIN(substr(time,1,10)), MAX(substr(time,1,10)) FROM entries").fetchone()
     shown = {k: filters.get(k) for k in ("q", "machine", "shift", "date_from", "date_to", "stop")}
     shown.update(only_cleaned=bool(filters.get("only_cleaned")), only_held=bool(filters.get("only_held")))
     return {"filters": shown, "page": page, "page_size": PAGE_SIZE, "total": total, "matching": matching,
             "rows": rows,
-            "options": {"machine": _distinct(con, "machine"), "shift": _distinct(con, "shift"),
-                        "stop": _distinct(con, "alarm"), "date_min": low, "date_max": high}}
+            "options": filter_options(con)}
 
 
 def records_csv(con, filters):
@@ -75,5 +84,5 @@ def records_csv(con, filters):
     writer = csv.writer(out, lineterminator="\n")
     writer.writerow([name for _, name in _COLUMNS])
     for e in _entries(con, filters):
-        writer.writerow(["" if e.get(k) is None else e[k] for k, _ in _COLUMNS])
+        writer.writerow(["" if e.get(k) is None else safe_cell(e[k]) for k, _ in _COLUMNS])
     return out.getvalue()

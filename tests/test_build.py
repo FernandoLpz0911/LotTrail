@@ -1,6 +1,6 @@
 import pytest
 
-from backend.build import build_entries, normalize_time
+from backend.build import _quantity, build_entries, normalize_time
 
 HEADERS = ["Ref", "Part", "Qty", "Prod Dt", "Mach", "Alarm", "Notes"]
 FMT = {"format_id": "fmt1", "name": "x.csv", "headers": HEADERS,
@@ -66,3 +66,11 @@ def test_file_without_time_column_keeps_rows():
     r = build_entries(table([["", "B-118", "1", "whenever", "Press 3", "A_074", ""]]), fmt, "f1")
     assert r["held"] == [] and r["entries"][0]["time"] is None
     assert r["entries"][0]["extra"]["Prod Dt"] == "whenever"
+
+
+@pytest.mark.parametrize("text, want", [
+    ("5699", 5699), ("1,200", 1200), ("1200.0", 1200), ("-3", -3),
+    ("12.5", None), ("1,2", None), ("2 boxes", None), ("", None),
+])
+def test_quantity(text, want):
+    assert _quantity(text) == want

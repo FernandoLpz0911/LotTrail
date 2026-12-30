@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { InlineNotification, Modal } from '@carbon/react'
+import { Button, InlineNotification, Modal } from '@carbon/react'
 import { Upload } from '@carbon/icons-react'
 import FileRow from '../parts/FileRow.jsx'
 import { api } from '../api.js'
@@ -12,10 +12,27 @@ export default function Files({ go, params }) {
   const [rows, setRows] = useState([])
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState(null)
+  const [samples, setSamples] = useState(false)
   const input = useRef(null)
 
   const load = () => api.listFiles().then(setRows).catch(setError)
   useEffect(() => { load() }, [])
+  const empty = rows.length === 0 && !busy
+  useEffect(() => {
+    if (empty) api.samples().then((s) => setSamples(s.offered)).catch(() => setSamples(false))
+  }, [empty])
+
+  async function loadSamples() {
+    setSamples(false)
+    setBusy([{ file_id: 'samples', source_file: 'Sample files', status: 'working', sentence: 'Reading three shift logs...', steps: [] }])
+    try {
+      const { message } = await api.loadSamples()
+      go('find', { text: message })
+    } catch (err) {
+      setError(err)
+      setBusy(null)
+    }
+  }
 
   // Poll the files that are still working.
   const working = rows.filter((r) => r.status === 'working').map((r) => r.file_id).join(',')
@@ -95,11 +112,18 @@ export default function Files({ go, params }) {
         <input ref={input} type="file" multiple hidden aria-label="Choose files" accept=".csv,.xlsx,.xls"
           onClick={(e) => e.stopPropagation()} onChange={(e) => upload([...e.target.files])} />
       </div>
+      {empty && samples && (
+        <div className="files-samples">
+          <p>No file at hand? Three sample shift logs and a buyer's message about a bad lot are ready to try.</p>
+          <Button kind="tertiary" onClick={loadSamples}>Load the sample files</Button>
+        </div>
+      )}
       <ul style={{ listStyle: 'none', padding: 0 }}>
         {rows.map((r) => (
           <FileRow key={r.file_id} file={r}
             onChooseAnother={() => { setRows(rows.filter((x) => x !== r)); input.current.click() }}
             onCheck={() => go('check', { fileId: r.file_id })}
+            onChange={() => go('check', { fileId: r.file_id })}
             onSee={() => go('seefile', { fileId: r.file_id })}
             onDelete={remove} />
         ))}
@@ -112,7 +136,7 @@ export default function Files({ go, params }) {
         </p>
       )}
       {error && <p role="alert">{error.message} {error.fix}</p>}
-      <p className="subtle">Only column names and a few sample values are sent to Granite.</p>
+      <p className="subtle">Granite is sent the column names, a few sample values, and the machine, step and part names. Columns that look like operator names or notes are hidden first.</p>
       <Modal danger size="xs" className="files-remove" open={!!pending} modalHeading={`Remove ${pending?.source_file}?`}
         primaryButtonText="Remove file" secondaryButtonText="Keep it"
         onRequestClose={() => setPending(null)} onRequestSubmit={confirmRemove}

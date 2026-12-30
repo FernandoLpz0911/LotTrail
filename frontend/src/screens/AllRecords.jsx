@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  Checkbox, ContentSwitcher, DataTable, Dropdown, Pagination, Search, Switch, Table, TableBody, TableCell,
+  Button, Checkbox, ContentSwitcher, DataTable, Dropdown, Pagination, Search, Switch, Table, TableBody, TableCell,
   TableHead, TableHeader, TableRow, Tag, TextInput,
 } from '@carbon/react'
 import { Warning } from '@carbon/icons-react'
@@ -10,7 +10,7 @@ import './AllRecords.css'
 
 const EMPTY = { q: null, machine: null, shift: null, date_from: null, date_to: null, stop: null, only_cleaned: false, only_held: false }
 const stopText = (code) => `Machine stop, code ${String(code).replace(/\D/g, '').replace(/^0+(?=\d)/, '')}`
-const shortStop = (code) => `Stop code ${String(code).replace(/\D/g, '').replace(/^0+(?=\d)/, '')}`
+const shortStop = (code) => code === 'any' ? 'Any stop' : `Stop code ${String(code).replace(/\D/g, '').replace(/^0+(?=\d)/, '')}`
 const when = (t) => {
   if (!t) return ''
   const [d, h] = t.split('T')
@@ -38,6 +38,8 @@ export default function AllRecords({ go, params }) {
   const [error, setError] = useState(null)
   const [raw, setRaw] = useState(false)
   const [played, setPlayed] = useState(false)
+  const [question, setQuestion] = useState('')
+  const [answer, setAnswer] = useState(null)
 
   useEffect(() => {
     let live = true
@@ -48,6 +50,17 @@ export default function AllRecords({ go, params }) {
   }, [filters, pageNo])
 
   const change = (patch) => { setFilters((f) => ({ ...f, ...patch })); setPageNo(1) }
+  const ask = async (e) => {
+    e.preventDefault()
+    if (!question.trim()) return
+    try {
+      const reading = await api.askRecords(question)
+      setAnswer(reading.found ? null : 'That did not name anything in your records. Try a machine, a stop code, a shift or a date.')
+      if (reading.found) change({ ...EMPTY, ...reading.filters })
+    } catch (err) {
+      setAnswer(`${err.message} ${err.fix || ''}`)
+    }
+  }
   const opts = data?.options || { machine: [], shift: [], stop: [] }
   const chips = []
   if (filters.q) chips.push(['q', `Search: ${filters.q}`, { q: null }])
@@ -77,12 +90,18 @@ export default function AllRecords({ go, params }) {
         <Switch name="clean" text="Cleaned" />
       </ContentSwitcher>
       {error && <p role="alert" className="records-error"><strong>{error.message}</strong> {error.fix}</p>}
+      <form className="records-ask" onSubmit={ask}>
+        <TextInput id="ask" size="lg" labelText="Ask your records" placeholder="Press 3 stops last week"
+          maxLength={300} value={question} onChange={(e) => setQuestion(e.target.value)} />
+        <Button type="submit" kind="tertiary" size="lg">Ask</Button>
+      </form>
+      {answer && <p role="status" className="records-answer">{answer}</p>}
       <div className="records-filters">
         <Search size="lg" labelText="Search lot, part, operator" placeholder="Search lot, part, operator..."
           value={filters.q || ''} onChange={(e) => change({ q: e.target.value || null })} />
         {pick('machine', 'Machine', opts.machine)}
         {pick('shift', 'Shift', opts.shift)}
-        {pick('stop', 'Stop code', opts.stop, shortStop)}
+        {pick('stop', 'Stop code', ['any', ...opts.stop], shortStop)}
         <TextInput id="f-from" type="date" labelText="Dates from" min={opts.date_min} max={opts.date_max}
           value={filters.date_from || ''} onChange={(e) => change({ date_from: e.target.value || null })} />
         <TextInput id="f-to" type="date" labelText="Dates to" min={opts.date_min} max={opts.date_max}

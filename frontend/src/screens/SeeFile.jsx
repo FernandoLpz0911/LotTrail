@@ -60,7 +60,29 @@ function withClocks(row, clocks) {
   return { ...row, clean }
 }
 
-function Line({ row, columns, cleaned, play, onCell }) {
+const ASK = { lot: 'Lot number', time: 'Time, like 2021-05-04 16:15' }
+
+// The one value a held row is missing. The file itself is never changed.
+function FixRow({ row, save }) {
+  const [value, setValue] = useState('')
+  const [error, setError] = useState(null)
+  function submit(e) {
+    e.preventDefault()
+    save(api.fixRow, row.source_row, value).catch(setError)
+  }
+  return (
+    <form className="seefile-fix" onSubmit={submit}>
+      <label>
+        {ASK[row.needs]}
+        <input value={value} maxLength={60} required onChange={(e) => setValue(e.target.value)} />
+      </label>
+      <Button type="submit" size="sm" kind="tertiary">Save row {row.source_row}</Button>
+      {error && <p role="alert">{error.message} {error.fix}</p>}
+    </form>
+  )
+}
+
+function Line({ row, columns, cleaned, play, onCell, save }) {
   const n = <th scope="row" className="seefile-num">{row.source_row}</th>
   if (row.kind === 'skipped') {
     const text = row.raw.find((v) => v) || ''
@@ -84,6 +106,14 @@ function Line({ row, columns, cleaned, play, onCell }) {
           {held && i === 0 && (
             <div className="seefile-reason">
               <WarningAltFilled size={16} aria-hidden="true" /> Held back: {row.reason_text}
+            </div>
+          )}
+          {held && i === 0 && row.needs && <FixRow row={row} save={save} />}
+          {i === 0 && row.typed && (
+            <div className="seefile-reason">
+              You typed the {row.typed.map((f) => SHOWN[f].toLowerCase()).join(' and ')}.{' '}
+              <button type="button" className="link-btn" aria-label={`Undo row ${row.source_row}`}
+                onClick={(e) => { e.stopPropagation(); save(api.undoRow, row.source_row) }}>Undo</button>
             </div>
           )}
           <SwitchCell raw={v} clean={row.clean ? row.clean[i] : null} cleaned={cleaned} play={play} index={i} />
@@ -148,9 +178,15 @@ export default function SeeFile({ go, params }) {
   if (kind) filter.kind = kind
   if (cell) { filter.column = cell.column; filter.value = cell.value }
 
+  const [saves, setSaves] = useState(0)
+  const save = async (action, ...rest) => {
+    await action(params?.fileId, ...rest)
+    setSaves((n) => n + 1)
+  }
+
   useEffect(() => {
     api.fileView(params?.fileId, filter).then(setView).catch(setError)
-  }, [params?.fileId, q, kind, cell]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [params?.fileId, q, kind, cell, saves]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error) return <p role="alert">{error.message} {error.fix}</p>
   if (!view) return <InlineLoading description="Loading the file..." />
@@ -221,7 +257,7 @@ export default function SeeFile({ go, params }) {
           <caption className="cds--visually-hidden">First 50 lines of {view.source_file}</caption>
           <tbody>
             {view.rows.map((row) => {
-              const line = <Line key={row.source_row} row={withClocks(row, clocks)} columns={cols} cleaned={cleaned} play={played}
+              const line = <Line key={row.source_row} row={withClocks(row, clocks)} columns={cols} cleaned={cleaned} play={played} save={save}
                 onCell={picked === null ? null : (i, v) => setCell({ column: i, value: v, header: headerRow.raw[i] })} />
               if (row.kind !== 'header') return line
               return [

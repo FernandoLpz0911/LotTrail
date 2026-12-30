@@ -1,13 +1,24 @@
 """See the file: the first 50 lines of a file with what each became."""
 
 LIMIT = 50
+FIXABLE = {"no_lot": "lot", "bad_time": "time"}
 
 
 def _clean_cell(entry, field, header):
     if field == "extra":
         return entry["extra"].get(header) or ""
     value = entry.get(field)
+    if field == "quantity" and value is None:
+        # "2 boxes" is not a number we can use, but a cleaned copy must still show it.
+        return entry["original_row"].get(header) or ""
     return "" if value is None else str(value)
+
+
+def _by_hand(entry, held):
+    """What a person can fill in on a held row, or already did."""
+    if held and held.get("reason") in FIXABLE:
+        return {"needs": FIXABLE[held["reason"]]}
+    return {"typed": entry["typed"]} if entry and entry.get("typed") else {}
 
 
 def _matches(raw, clean, filters):
@@ -58,7 +69,8 @@ def file_view(table, fmt, matched, entries, held, file_id, filters=None, limit=L
         lines = [l for l in lines if l[1] == "header" or (
             l[1] in ("entry", "held") and filters.get("kind") in (None, l[1]) and _matches(l[3], l[4], filters))]
         matching = sum(1 for l in lines if l[1] != "header")
-    rows = [{"source_row": n, "kind": k, "reason_text": r, "raw": raw, "clean": c}
+    rows = [{"source_row": n, "kind": k, "reason_text": r, "raw": raw, "clean": c,
+             **_by_hand(by_entry.get(n), by_held.get(n))}
             for n, k, r, raw, c in (lines if limit is None else lines[:limit + (1 if filters else 0)])]
     out = {"file_id": file_id, "source_file": table["source_file"], "columns": columns,
            "rows": rows, "total_rows": total}

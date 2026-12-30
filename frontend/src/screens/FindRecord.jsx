@@ -122,7 +122,7 @@ function Matches({ m, go }) {
 }
 
 export default function FindRecord({ go, params }) {
-  const [text, setText] = useState(params?.lot || '')
+  const [text, setText] = useState(params?.lot || params?.text || '')
   const [searched, setSearched] = useState(null)
   const [busy, setBusy] = useState(false)
   const [answer, setAnswer] = useState(null)

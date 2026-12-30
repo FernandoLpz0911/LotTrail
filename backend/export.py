@@ -1,6 +1,7 @@
 """Write a cleaned copy of a file as CSV or Excel."""
 import csv
 import io
+import re
 from datetime import datetime
 
 from openpyxl import Workbook
@@ -22,6 +23,15 @@ def _time(text, dates):
     if dates == "us":
         return when.strftime("%m/%d/%Y ") + str(int(when.strftime("%I"))) + when.strftime(":%M %p")
     return when.strftime("%Y-%m-%d %H:%M")
+
+
+def safe_cell(value):
+    """Text a spreadsheet would run as a formula gets a leading apostrophe. Numbers like -5 are left alone."""
+    if not isinstance(value, str) or value[:1] not in ("=", "+", "-", "@", "\t", "\r"):
+        return value
+    if re.fullmatch(r"-|[+-][\d.,]+", value):
+        return value
+    return "'" + value
 
 
 def cleaned_file(table, fmt, matched, entries, held, file_id, options):
@@ -47,12 +57,16 @@ def cleaned_file(table, fmt, matched, entries, held, file_id, options):
     name = table["source_file"].rsplit(".", 1)[0] + "_cleaned." + fmt_name
     if fmt_name == "csv":
         buf = io.StringIO()
-        csv.writer(buf).writerows(out)
+        csv.writer(buf).writerows([safe_cell(v) for v in row] for row in out)
         return buf.getvalue().encode("utf-8"), name, TYPES["csv"]
     wb = Workbook()
     ws = wb.active
     for row in out:
         ws.append(row)
+    for row in ws.iter_rows():
+        for cell in row:
+            if cell.data_type == "f":
+                cell.data_type = "s"  # keep "=..." as the text it was in the file
     for cell in ws[1]:
         cell.font = Font(bold=True)
     buf = io.BytesIO()

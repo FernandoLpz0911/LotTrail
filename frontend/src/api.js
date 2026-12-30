@@ -58,8 +58,9 @@ export const api = {
     return done
   },
   fileStatus: (fileId) => call('GET', `/files/${fileId}/status`),
-  async sendAnswers(fileId, answers) {
-    const saved = await call('POST', `/files/${fileId}/answers`, { answers })
+  fileQuestions: (fileId) => call('GET', `/files/${fileId}/questions`),
+  async sendAnswers(fileId, answers, columns = []) {
+    const saved = await call('POST', `/files/${fileId}/answers`, { answers, columns })
     uploadResults.delete(fileId)
     store(() => sessionStorage.removeItem(KEY(fileId)))
     return saved
@@ -67,6 +68,10 @@ export const api = {
   fileDetail: (fileId) => call('GET', `/files/${fileId}/detail`),
   graniteExchanges: (fileId) => call('GET', `/files/${fileId}/granite`),
   fileView: (fileId, filters) => call('GET', `/files/${fileId}/view${query(filters)}`),
+  fixRow: (fileId, row, value) => call('PUT', `/files/${fileId}/rows/${row}`, { value }),
+  undoRow: (fileId, row) => call('DELETE', `/files/${fileId}/rows/${row}`),
+  samples: () => call('GET', '/samples'),
+  loadSamples: () => call('POST', '/samples'),
   downloadUrl: (fileId, options) => `/api/files/${fileId}/download${query(options)}`,
   find: (text) => call('POST', '/find', { text }),
   draft: (lot, reading) => call('POST', '/draft', { lot, reading }),

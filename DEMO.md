@@ -6,7 +6,7 @@ Start with `scripts/demo.sh --mock` (saved Granite answers, no network) or `scri
 
 1. Drop `fixtures/shift1_log.csv` on the Files screen. It asks three questions: Ref is the lot number, pick the right time column, and Press 3 and P3 are the same machine.
 2. Drop `fixtures/shift2_export.csv` and `fixtures/shift3.xlsx`. Both have different headers, but the app recognizes them and asks nothing.
-3. Open See the file on shift 2. The title row is skipped, and one row is held back because its time can't be read.
+3. Open See the file on shift 2. The title row is skipped, and one row is held back because its time can't be read. Type a time for it, or leave it.
 4. On Find a record, paste the text of `fixtures/buyer_message.txt`. The app finds lot 4417 (part B-220, burrs), shows its history and the timeline on Press 3, and lists 8 other lots worth checking out of 140 that week. A draft reply is below.
 5. You can also turn on Shop-floor mode, or filter All records to Press 3.
 

@@ -1,14 +1,11 @@
-"""Routes. Each route calls the pipeline.
-
-Ask your records is not built yet and returns a saved example.
-"""
-import json
+"""Routes. Each route calls the pipeline."""
 import mimetypes
 import os
 from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import FastAPI, File, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
@@ -17,7 +14,6 @@ from backend.pipeline import UserError
 from backend.timeline import lot_timeline
 
 ROOT = Path(__file__).resolve().parent.parent
-CANNED = ROOT / "fixtures" / "canned"
 BUILT_FRONTEND = ROOT / "frontend" / "dist"
 MAX_UPLOAD_MB = 5
 
@@ -38,10 +34,6 @@ _load_env()
 app = FastAPI()
 
 
-def canned(name):
-    return json.loads((CANNED / name).read_text())
-
-
 @app.exception_handler(UserError)
 async def user_error(request, exc: UserError):
     return JSONResponse(status_code=exc.status, content={"error": {"message": exc.message, "fix": exc.fix}})
@@ -60,8 +52,8 @@ async def upload(file: UploadFile = File(...)):
     if len(content) > limit:
         raise UserError(f"This file is larger than {MAX_UPLOAD_MB} MB.",
                         "Split it into smaller files and drop them one at a time.", 413)
-    rec = pipeline.save_upload(file.filename, content)
-    return pipeline.process(rec)
+    # Reading a file can wait on Granite, so it runs in a thread and the status route stays free.
+    return await run_in_threadpool(pipeline.read_upload, file.filename, content)
 
 
 @app.get("/api/files")
@@ -82,7 +74,32 @@ def status(file_id: str):
 @app.post("/api/files/{file_id}/answers")
 async def answers(file_id: str, request: Request):
     body = await request.json()
-    return pipeline.apply_answers(file_id, body.get("answers") or [])
+    return await run_in_threadpool(pipeline.apply_answers, file_id, body.get("answers") or [], body.get("columns"))
+
+
+@app.put("/api/files/{file_id}/rows/{source_row}")
+async def fix_row(file_id: str, source_row: str, request: Request):
+    return await run_in_threadpool(pipeline.fix_row, file_id, source_row, (await request.json()).get("value"))
+
+
+@app.delete("/api/files/{file_id}/rows/{source_row}")
+def undo_row(file_id: str, source_row: str):
+    return pipeline.undo_row(file_id, source_row)
+
+
+@app.get("/api/samples")
+def samples():
+    return pipeline.samples()
+
+
+@app.post("/api/samples")
+def load_samples():
+    return pipeline.load_samples()
+
+
+@app.get("/api/files/{file_id}/questions")
+def questions(file_id: str):
+    return pipeline.file_questions(file_id)
 
 
 @app.get("/api/files/{file_id}/detail")
@@ -129,13 +146,13 @@ def _attachment(name):
 
 @app.post("/api/find")
 async def find(request: Request):
-    return pipeline.find((await request.json()).get("text"))
+    return await run_in_threadpool(pipeline.find, (await request.json()).get("text"))
 
 
 @app.post("/api/draft")
 async def draft(request: Request):
     body = await request.json()
-    return pipeline.draft(body.get("lot"), body.get("reading"))
+    return await run_in_threadpool(pipeline.draft, body.get("lot"), body.get("reading"))
 
 
 @app.get("/api/held")
@@ -171,7 +188,7 @@ def timeline(lot: str):
 
 @app.post("/api/records/ask")
 async def records_ask(request: Request):
-    return canned("records_question.json")
+    return await run_in_threadpool(pipeline.ask, (await request.json()).get("question"))
 
 
 @app.get("/api/settings")

@@ -9,7 +9,7 @@ import { useShopFloor } from './ShopFloorToggle.jsx'
 
 vi.mock('../api.js', () => ({
   api: {
-    listFiles: vi.fn(() => new Promise(() => {})),
+    samples: () => Promise.resolve({ offered: false }), listFiles: vi.fn(() => new Promise(() => {})),
     fileView: vi.fn(() => Promise.resolve(canned)),
   },
 }))

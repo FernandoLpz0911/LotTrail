@@ -13,15 +13,22 @@ buyer's message.
 
 ## How it works
 
-1. Read the file. IBM Granite sees only the column names and a few sample values, and
-   suggests what each column means.
+1. Read the file. IBM Granite sees the column names, a few sample values, and the
+   machine, step and part names. It suggests what each column means and which spellings are the
+   same thing. Values in columns that look like people's names or notes are sent as a pattern,
+   so OP-411 goes out as AA-000.
 2. Ask when unsure. A person answers a few plain questions. The layout is remembered, so the
-   next file like it needs none.
+   next file like it needs none. "Change answers" on the file list fixes a wrong answer, and
+   files read with the same layout are read again.
 3. Hold back what can't be read. A row with an unreadable time or a missing lot number is
-   set aside with the reason, never guessed.
+   set aside with the reason, never guessed. You can type the missing value on "See the file",
+   and undo it. The original cell is kept.
 4. Answer the buyer. Paste the message to see the lot's machine, time, operator and stop
    codes, each with the file and row it came from, plus other lots worth checking. Granite
-   drafts a reply from those records only.
+   drafts a reply from those records only, so for this step it does see the operator ID.
+5. Ask your records. "Press 3 stops last week" becomes filters you can see and change. Granite
+   may only use machines, shifts and stop codes that are in the records. In the demo, or if
+   Granite fails, plain rules read the question instead.
 
 The backend is FastAPI and SQLite; the frontend is React with IBM's Carbon components. The same
 questions can be asked in chat through [watsonx Orchestrate](orchestrate/README.md).
@@ -33,8 +40,8 @@ docker build -t lottrail .
 docker run -p 8000:8000 lottrail
 ```
 
-Open http://localhost:8000 and follow [DEMO.md](DEMO.md) from step 1, using the files in
-`fixtures/`. The demo replays saved Granite answers, so it needs no credentials, but it only
+Open http://localhost:8000 and press "Load the sample files", then Find. To see how a new file is
+read, follow [DEMO.md](DEMO.md) with the files in `fixtures/` instead. The demo replays saved Granite answers, so it needs no credentials, but it only
 gives sensible results for those sample files. Its data is lost when the container is removed.
 
 ## Develop
@@ -54,11 +61,26 @@ the watsonx values and set `MOCK_GRANITE=0`.
 cd frontend && npm test && npm run lint
 ```
 
+## Design notes
+
+The main decision was what the program is not allowed to guess. A wrong history in a reply to a
+buyer is worse than no answer, so the model only suggests what a column means, a person confirms
+it, and any row that can't be read is held with its reason instead of filled in. Every fact on a
+screen carries the file and row it came from, which is also the thing to show in a demo.
+
+The records are in SQLite. Postgres was the other option, but it adds a server that a single-shop
+tool doesn't need. Saved layouts, settings and each file's status are small JSON files next to the
+database.
+
+What I would do next: accounts so separate shops don't share one list of files, several shops on
+one server, and a live feed from the machines instead of uploaded spreadsheets.
+
 ## Known limits
 
 - There are no accounts. Everyone using the same server sees the same files.
-- "Ask your records" returns a saved example answer; it was cut for time.
 - Uploads are limited to 5 MB.
+- In a downloaded CSV, a cell that starts like a formula gets a leading apostrophe so a
+  spreadsheet shows it as text. The original file is always available unchanged.
 
 ## License
 

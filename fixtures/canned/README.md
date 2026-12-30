@@ -17,7 +17,6 @@ Example API responses, built from the fixture files. The routes that are not fin
 - held_rows.json: list of HeldRow (GET /api/held)
 - record_page.json: RecordPage (Press 3, stop A_101) (GET /api/records)
 - timeline.json: Timeline for lot 4417 (GET /api/timeline/{lot})
-- records_question.json: RecordsQuestionReading (POST /api/records/ask)
 - settings.json: Settings (GET and PUT /api/settings)
 - error.json: Error body (any route error)
 - granite_job1.json: list of LabelProposal for shift1_log.csv (granite.py mock)
