@@ -1,3 +1,5 @@
+import threading
+
 import pytest
 
 from backend.store import (
@@ -53,3 +55,41 @@ def test_held_exchanges_counters(con):
     save_counters(con, "f1", {"entries": 1})
     save_counters(con, "f1", {"entries": 2})
     assert get_counters(con, "f1") == {"entries": 2}
+
+
+def test_connect_uses_wal(con):
+    assert con.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
+
+
+def test_reads_and_writes_survive_concurrency(con):
+    # Reproduces an upload landing while someone reads the records: many threads write and
+    # read at once. Before WAL and the lock this raised "database is locked" and 500s.
+    errors = []
+    start = threading.Barrier(16)
+
+    def writer(n):
+        start.wait()
+        try:
+            for r in range(5):
+                save_entries(con, [entry(f"f{n}", r, str(n), f"2021-05-04T10:0{r}", f"{n}.csv")])
+        except Exception as exc:  # noqa: BLE001 - the test is about there being none
+            errors.append(exc)
+
+    def reader():
+        start.wait()
+        try:
+            for _ in range(5):
+                all_entries(con)
+                lot_numbers(con)
+        except Exception as exc:  # noqa: BLE001
+            errors.append(exc)
+
+    threads = [threading.Thread(target=writer, args=(n,)) for n in range(8)]
+    threads += [threading.Thread(target=reader) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert errors == []
+    assert len(all_entries(con)) == 8 * 5
