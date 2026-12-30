@@ -8,7 +8,7 @@ import './FileRow.css'
 export default function FileRow({ file, onCheck, onChange, onChooseAnother, onSee, onDelete }) {
   const { source_file: name, status, sentence, steps = [], error } = file
   return (
-    <li className={`file-row file-row-${status}`} style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center', padding: '1rem 0', borderBottom: '1px solid #c6c6c6' }}>
+    <li className={`file-row file-row-${status}`}>
       {onDelete && status !== 'working' ? (
         <button type="button" className="file-row-delete" aria-label={`Remove ${name}`} title="Remove this file"
           onClick={() => onDelete(file)}>
@@ -29,7 +29,7 @@ export default function FileRow({ file, onCheck, onChange, onChooseAnother, onSe
         </span>
       )}
       <strong>{name}</strong>
-      <div style={{ flex: '1 1 12rem' }}>
+      <div className="file-row-body">
         <div role={status === 'error' ? 'alert' : 'status'}>
           {status === 'error' && error ? `${error.message} ${error.fix}` : sentence}
         </div>

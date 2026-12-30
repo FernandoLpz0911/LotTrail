@@ -1,3 +1,15 @@
+.file-row { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; padding: 1rem 0; border-bottom: 1px solid #c6c6c6; }
+.file-row-body { flex: 1 1 12rem; }
+
+/* On a narrow screen the name, its sentence and the actions squeeze onto one wrapped line
+   and land differently from row to row. Below 30rem give each file its own small stack:
+   icon and name on the first line, the sentence on its own line, the actions on the last. */
+@media (max-width: 30rem) {
+  .file-row { gap: 0.5rem; }
+  .file-row-body { flex-basis: 100%; }
+  .file-row .link-btn { margin-right: 1rem; }
+}
+
 .file-row-delete { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem;
   padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
 .file-row-delete svg { fill: currentColor; }
