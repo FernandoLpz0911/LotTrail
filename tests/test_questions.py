@@ -23,12 +23,24 @@ def read(question, options=OPTIONS):
     ("before 2021-05-05", {"date_to": "2021-05-05"}),
     ("who made lot 4417", {"q": "4417"}),
     ("part B-220 on Press 3", {"q": "B-220", "machine": "Press 3"}),
+    ("Press 3 shift 2 stops", {"machine": "Press 3", "shift": "2nd", "stop": "any"}),
+    ("stops on shift 1", {"shift": "1st", "stop": "any"}),
+    ("lots from Press 3 on May 4", {"machine": "Press 3", "date_from": "2021-05-04", "date_to": "2021-05-04"}),
+    ("stops by operator on May 4", {"stop": "any", "date_from": "2021-05-04", "date_to": "2021-05-04"}),
+    ("stops since Tuesday May 4", {"stop": "any", "date_from": "2021-05-04"}),
     ("Press 9", {}),
     ("on Feb 31", {}),
     ("how are you", {}),
 ])
 def test_rules(question, filters):
     assert read(question) == filters
+
+
+def test_the_machine_number_is_not_the_shift():
+    shifts = dict(OPTIONS, shift=["1", "2", "3"])
+    assert read("Press 3 shift 2", shifts) == {"machine": "Press 3", "shift": "2"}
+    assert read("machine 1 shift 1", dict(shifts, machine=["1", "2"])) == {"machine": "1", "shift": "1"}
+    assert read("Press 3 3rd shift", shifts) == {"machine": "Press 3", "shift": "3"}
 
 
 def test_no_records_yet():

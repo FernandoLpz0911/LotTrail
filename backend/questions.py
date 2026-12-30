@@ -5,6 +5,7 @@ from datetime import date, timedelta
 ANY_STOP = "any"
 _MONTHS = {m: i + 1 for i, m in enumerate(
     ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"])}
+_ISO_DAY = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 _MONTH_DAY = re.compile(r"\b(" + "|".join(_MONTHS) + r")[a-z]*\.? (\d{1,2})(?:st|nd|rd|th)?\b(?:,? (\d{4}))?")
 
 
@@ -28,20 +29,19 @@ def _stop(text, stops):
 
 def _dates(text, newest):
     """Relative dates count back from the newest record, since the files can be from any year."""
-    found = []
-    for y, m, d in re.findall(r"\b(\d{4})-(\d{2})-(\d{2})\b", text):
-        found.append((int(y), int(m), int(d)))
-    for name, d, y in _MONTH_DAY.findall(text):
-        found.append((int(y or newest.year), _MONTHS[name], int(d)))
+    found = [(m.start(), int(m[1]), int(m[2]), int(m[3])) for m in _ISO_DAY.finditer(text)]
+    found += [(m.start(), int(m[3] or newest.year), _MONTHS[m[1]], int(m[2])) for m in _MONTH_DAY.finditer(text)]
     try:
-        days = sorted(date(*parts) for parts in found)
+        days = sorted(date(y, m, d) for _, y, m, d in found)
     except ValueError:
         return None, None
-    if days:
-        if len(days) == 1 and re.search(r"\b(since|after|from)\b", text):
+    # "On May 4" is one day, even in "lots from Press 3 on May 4".
+    if len(days) == 1 and not re.search(r"\bon $", text[:found[0][0]]):
+        if re.search(r"\b(since|after|from)\b", text):
             return days[0], None
-        if len(days) == 1 and re.search(r"\b(before|until|by)\b", text):
+        if re.search(r"\b(before|until|by)\b", text):
             return None, days[0]
+    if days:
         return days[0], days[-1]
     if "yesterday" in text:
         return newest - timedelta(days=1), newest - timedelta(days=1)
@@ -68,5 +68,16 @@ def read_question(question, options):
 
 
 def _shift(text, shifts):
-    said = re.search(r"\b(\w+) shift\b|\bshift (\w+)\b", text)
-    return _named(said[1] or said[2], shifts) if said else None
+    """Files write the same shift as 2 or 2nd, so either one in the question will do."""
+    # "shift 2" is tried first, so the 3 in "Press 3 shift 2" is not read as the shift.
+    said = re.findall(r"\bshift (\w+)", text) + re.findall(r"\b(\w+) shift\b", text)
+    for word in said:
+        exact = [s for s in shifts if s.lower() == word]
+        close = [s for s in shifts if _bare(s.lower()) == _bare(word)]
+        if exact or close:
+            return (exact or close)[0]
+    return None
+
+
+def _bare(shift):
+    return re.sub(r"(?<=\d)(st|nd|rd|th)$", "", shift)
