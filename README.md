@@ -9,7 +9,9 @@ buyer's message.
 
 ![A buyer's message matched to lot 4417, with each production step, its source row, and a timeline of the machine that day](docs/screenshot.png)
 
-<!-- TODO(Fernando): add the live demo link and the 60-second walkthrough here once they exist. -->
+**Live demo:** https://lottrail-demo.onrender.com — it opens with three sample files you can explore. On the free plan the first load can take a moment while the service wakes up.
+
+A 60-second walkthrough is in [docs/lottrail-demo.mp4](docs/lottrail-demo.mp4).
 
 ## How it works
 
