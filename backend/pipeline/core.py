@@ -81,14 +81,18 @@ def delete_file(file_id):
     return {"deleted": file_id}
 
 
-def clear_all():
-    """Back to an empty app: no files, saved layouts or settings. A file still being read stays until next time."""
+def clear_all(starting=False):
+    """Remove all files, saved layouts and settings. A file still being read stays, with the layouts, until next
+    time. When the server is starting, a file marked as being read was cut off, so it goes too."""
     with _lock:
-        for rec in _all_records():
-            if rec["status"] != "working":
+        recs = _all_records()
+        reading = [] if starting else [r for r in recs if r["status"] == "working"]
+        for rec in recs:
+            if rec not in reading:
                 delete_file(rec["file_id"])
-        for path in (data_dir() / "formats").iterdir():
-            path.unlink()
+        if not reading:
+            for path in (data_dir() / "formats").iterdir():
+                path.unlink()
         (data_dir() / "settings.json").unlink(missing_ok=True)
 
 
@@ -103,8 +107,13 @@ def _all_records():
 
 
 def _next_file_id():
+    """Never an ID that was used before, because a browser may still have the removed file open."""
+    path = data_dir() / "last_id.json"
+    last = json.loads(path.read_text()) if path.exists() else 0
     nums = [int(p.stem[1:]) for p in (data_dir() / "files").glob("f*.json")]
-    return f"f{max(nums, default=0) + 1}"
+    new = max(nums + [last]) + 1
+    _write(path, new)
+    return f"f{new}"
 
 
 def _now():

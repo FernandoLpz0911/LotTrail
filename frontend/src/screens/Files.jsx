@@ -91,7 +91,7 @@ export default function Files({ go, params }) {
       <h1>Add your shift logs</h1>
       <p className="subtle">Any spreadsheet works, even a messy one. Your column names stay; the values inside are made consistent.</p>
       {demo.resets && (
-        <p>Everyone who opens this demo sees the same files, so don't add real ones. They are removed regularly.</p>
+        <p>Everyone who opens this demo sees the same files, so don't add real ones. All files are removed regularly.</p>
       )}
       <ol className="files-steps" aria-label="How it works">
         <li><span>1</span>Add each shift's file</li>

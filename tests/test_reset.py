@@ -37,24 +37,27 @@ def test_clearing_leaves_an_empty_app_that_works_again(client, tmp_path):
     assert client.get("/api/held").json() == []
     assert client.get("/api/settings").json()["window_hours"] == 4
     left = [p.name for p in tmp_path.rglob("*") if p.is_file() and not p.name.startswith("wrapper.db")]
-    assert left == []
+    assert left == ["last_id.json"]
     for table in ("entries", "held", "exchanges", "counters", "corrections"):
         assert store.connect(tmp_path / "wrapper.db").execute(f"SELECT count(*) FROM {table}").fetchone() == (0,)
     assert "lot 4417" in client.post("/api/samples").json()["message"]
+    assert [r["file_id"] for r in client.get("/api/files").json()] == ["f4", "f5", "f6"]
 
 
-def test_a_file_still_being_read_is_left_alone(client):
+def test_a_file_still_being_read_keeps_its_layout(client):
     client.post("/api/samples")
     core._save({**core._load("f2"), "status": "working"})
     pipeline.clear_all()
     assert [r["file_id"] for r in client.get("/api/files").json()] == ["f2"]
+    assert client.get("/api/files/f2/view").status_code == 200
 
 
 def test_the_server_clears_at_the_start_and_again_after_the_wait(client, monkeypatch):
     client.post("/api/samples")
+    core._save({**core._load("f2"), "status": "working"})  # the server stopped while reading it
     monkeypatch.setenv("DEMO_RESET_HOURS", str(1 / 3600))
     with client:
-        wait_until(lambda: client.get("/api/files").json() == [])
+        assert client.get("/api/files").json() == []
         client.post("/api/samples")
         wait_until(lambda: client.get("/api/files").json() == [])
 
@@ -62,15 +65,15 @@ def test_the_server_clears_at_the_start_and_again_after_the_wait(client, monkeyp
 def test_a_failed_clear_is_tried_again(client, monkeypatch):
     calls = []
 
-    def fail_once():
-        calls.append(1)
-        if len(calls) == 1:
+    def fail_once(starting=False):
+        calls.append(starting)
+        if len(calls) == 2:
             raise OSError("disk full")
 
     monkeypatch.setattr(pipeline, "clear_all", fail_once)
     monkeypatch.setenv("DEMO_RESET_HOURS", "0.00001")
     with client:
-        wait_until(lambda: len(calls) > 1)
+        wait_until(lambda: len(calls) > 2)
 
 
 def test_nothing_is_cleared_unless_asked(client):

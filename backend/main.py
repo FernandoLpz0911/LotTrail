@@ -40,20 +40,23 @@ def _reset_hours():
 
 async def _reset_every(hours):
     while True:
+        await asyncio.sleep(hours * 3600)
         try:
             await run_in_threadpool(pipeline.clear_all)
-        except Exception:
-            logging.exception("The demo data could not be cleared. Trying again in %s hours.", hours)
-        await asyncio.sleep(hours * 3600)
+        except Exception:  # one failed clear must not stop the later ones
+            logging.exception("The demo data could not be cleared. Trying again in %g hours.", hours)
 
 
 @asynccontextmanager
 async def _lifespan(app):
     hours = _reset_hours()
-    task = asyncio.create_task(_reset_every(hours)) if hours > 0 else None
+    if hours <= 0:
+        yield
+        return
+    await run_in_threadpool(pipeline.clear_all, starting=True)
+    task = asyncio.create_task(_reset_every(hours))
     yield
-    if task:
-        task.cancel()
+    task.cancel()
 
 
 _load_env()
