@@ -13,10 +13,12 @@ export default function Files({ go, params }) {
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState(null)
   const [samples, setSamples] = useState(false)
+  const [demo, setDemo] = useState({})
   const input = useRef(null)
 
   const load = () => api.listFiles().then(setRows).catch(setError)
   useEffect(() => { load() }, [])
+  useEffect(() => { api.demo().then(setDemo).catch(() => {}) }, [])
   const empty = rows.length === 0 && !busy
   useEffect(() => {
     if (empty) api.samples().then((s) => setSamples(s.offered)).catch(() => setSamples(false))
@@ -88,6 +90,9 @@ export default function Files({ go, params }) {
       <p className="files-eyebrow">Messy shop files in, buyer answers out.</p>
       <h1>Add your shift logs</h1>
       <p className="subtle">Any spreadsheet works, even a messy one. Your column names stay; the values inside are made consistent.</p>
+      {demo.resets && (
+        <p>Everyone who opens this demo sees the same files, so don't add real ones. They are removed regularly.</p>
+      )}
       <ol className="files-steps" aria-label="How it works">
         <li><span>1</span>Add each shift's file</li>
         <li><span>2</span>Answer a few plain questions</li>
@@ -136,7 +141,9 @@ export default function Files({ go, params }) {
         </p>
       )}
       {error && <p role="alert">{error.message} {error.fix}</p>}
-      <p className="subtle">Granite is sent the column names, a few sample values, and the machine, step and part names. Columns that look like operator names or notes are hidden first.</p>
+      <p className="subtle">{demo.saved_answers
+        ? 'This demo uses saved Granite answers, which only fit the sample files. Nothing is sent to Granite.'
+        : 'Granite is sent the column names, a few sample values, and the machine, step and part names. Columns that look like operator names or notes are hidden first.'}</p>
       <Modal danger size="xs" className="files-remove" open={!!pending} modalHeading={`Remove ${pending?.source_file}?`}
         primaryButtonText="Remove file" secondaryButtonText="Keep it"
         onRequestClose={() => setPending(null)} onRequestSubmit={confirmRemove}

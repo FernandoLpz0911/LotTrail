@@ -1,6 +1,9 @@
 """Routes. Each route calls the pipeline."""
+import asyncio
+import logging
 import mimetypes
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import quote
 
@@ -10,6 +13,7 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from backend import export, fileview, pipeline, records
+from backend.granite import is_demo
 from backend.pipeline import UserError
 from backend.timeline import lot_timeline
 
@@ -30,8 +34,30 @@ def _load_env():
             os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
+def _reset_hours():
+    return float(os.environ.get("DEMO_RESET_HOURS") or 0)
+
+
+async def _reset_every(hours):
+    while True:
+        try:
+            await run_in_threadpool(pipeline.clear_all)
+        except Exception:
+            logging.exception("The demo data could not be cleared. Trying again in %s hours.", hours)
+        await asyncio.sleep(hours * 3600)
+
+
+@asynccontextmanager
+async def _lifespan(app):
+    hours = _reset_hours()
+    task = asyncio.create_task(_reset_every(hours)) if hours > 0 else None
+    yield
+    if task:
+        task.cancel()
+
+
 _load_env()
-app = FastAPI()
+app = FastAPI(lifespan=_lifespan)
 
 
 @app.exception_handler(UserError)
@@ -85,6 +111,11 @@ async def fix_row(file_id: str, source_row: str, request: Request):
 @app.delete("/api/files/{file_id}/rows/{source_row}")
 def undo_row(file_id: str, source_row: str):
     return pipeline.undo_row(file_id, source_row)
+
+
+@app.get("/api/demo")
+def demo():
+    return {"saved_answers": is_demo(), "resets": _reset_hours() > 0}
 
 
 @app.get("/api/samples")

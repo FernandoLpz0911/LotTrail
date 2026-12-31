@@ -44,6 +44,10 @@ Open http://localhost:8000 and press "Load the sample files", then Find. To see 
 read, follow [DEMO.md](DEMO.md) with the files in `fixtures/` instead. The demo replays saved Granite answers, so it needs no credentials, but it only
 gives sensible results for those sample files. Its data is lost when the container is removed.
 
+On a public server, everyone shares the same files. Add `-e DEMO_RESET_HOURS=6` to delete all files,
+saved layouts and settings when the server starts and every 6 hours after that. The Files screen then
+warns visitors not to add real files. Leave it out if you want to keep your data.
+
 ## Develop
 
 ```bash

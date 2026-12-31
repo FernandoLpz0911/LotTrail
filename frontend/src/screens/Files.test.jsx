@@ -6,7 +6,8 @@ import result from '../../../fixtures/canned/file_result.json'
 import status from '../../../fixtures/canned/file_status.json'
 
 vi.mock('../api.js', () => ({ api: { listFiles: vi.fn(), fileStatus: vi.fn(), uploadFile: vi.fn(), deleteFile: vi.fn(),
-  samples: vi.fn(() => Promise.resolve({ offered: false })), loadSamples: vi.fn() } }))
+  samples: vi.fn(() => Promise.resolve({ offered: false })), loadSamples: vi.fn(),
+  demo: vi.fn(() => Promise.resolve({ saved_answers: false, resets: false })) } }))
 import { api } from '../api.js'
 import Files from './Files.jsx'
 
@@ -100,4 +101,18 @@ it('an empty app offers the sample files and opens the buyer message', async () 
   render(<Files go={go} params={{}} />)
   await userEvent.click(await screen.findByRole('button', { name: 'Load the sample files' }))
   await vi.waitFor(() => expect(go).toHaveBeenCalledWith('find', { text: 'Burrs on lot 4417' }))
+})
+it('a shared demo says the files are public, temporary and read with saved answers', async () => {
+  api.listFiles.mockResolvedValue([])
+  api.demo.mockResolvedValueOnce({ saved_answers: true, resets: true })
+  render(<Files go={() => {}} params={{}} />)
+  await screen.findByText(/sees the same files, so don't add real ones/)
+  await screen.findByText(/Nothing is sent to Granite/)
+  expect(screen.queryByText(/Granite is sent/)).toBeNull()
+})
+it('your own copy with real Granite has no demo text', async () => {
+  api.listFiles.mockResolvedValue([])
+  render(<Files go={() => {}} params={{}} />)
+  await screen.findByText(/Granite is sent the column names/)
+  expect(screen.queryByText(/demo/)).toBeNull()
 })

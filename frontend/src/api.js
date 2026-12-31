@@ -70,6 +70,7 @@ export const api = {
   fileView: (fileId, filters) => call('GET', `/files/${fileId}/view${query(filters)}`),
   fixRow: (fileId, row, value) => call('PUT', `/files/${fileId}/rows/${row}`, { value }),
   undoRow: (fileId, row) => call('DELETE', `/files/${fileId}/rows/${row}`),
+  demo: () => call('GET', '/demo'),
   samples: () => call('GET', '/samples'),
   loadSamples: () => call('POST', '/samples'),
   downloadUrl: (fileId, options) => `/api/files/${fileId}/download${query(options)}`,

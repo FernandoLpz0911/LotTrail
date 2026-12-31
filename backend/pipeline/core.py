@@ -81,6 +81,17 @@ def delete_file(file_id):
     return {"deleted": file_id}
 
 
+def clear_all():
+    """Back to an empty app: no files, saved layouts or settings. A file still being read stays until next time."""
+    with _lock:
+        for rec in _all_records():
+            if rec["status"] != "working":
+                delete_file(rec["file_id"])
+        for path in (data_dir() / "formats").iterdir():
+            path.unlink()
+        (data_dir() / "settings.json").unlink(missing_ok=True)
+
+
 def _all_records():
     recs = []
     for p in (data_dir() / "files").glob("f*.json"):
