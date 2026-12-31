@@ -44,6 +44,10 @@ Open http://localhost:8000 and press "Load the sample files", then Find. To see 
 read, follow [DEMO.md](DEMO.md) with the files in `fixtures/` instead. The demo replays saved Granite answers, so it needs no credentials, but it only
 gives sensible results for those sample files. Its data is lost when the container is removed.
 
+## Put it online
+
+`render.yaml` is a Render Blueprint: connect this repo on render.com, pick the free plan, and it builds the Dockerfile and runs a demo with nothing to fill in. The demo replays saved Granite answers (`MOCK_GRANITE=1`), so it calls no model and costs nothing to run, and with `DEMO=1` it starts with the sample logs loaded and no disk, so nothing a visitor uploads is kept past a restart. A free service sleeps when idle and resets when it wakes. There are no accounts, so treat it as a shared demo, not private storage.
+
 ## Develop
 
 ```bash

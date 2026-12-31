@@ -1,6 +1,7 @@
 """Routes. Each route calls the pipeline."""
 import mimetypes
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import quote
 
@@ -30,8 +31,34 @@ def _load_env():
             os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
+def _demo_reset():
+    """On a public demo (DEMO=1), start from a clean slate with the sample logs
+    already loaded, so the page shows something at once and no visitor's upload
+    is kept. The host restarts the service when it goes idle, which resets it."""
+    if os.environ.get("DEMO") != "1":
+        return
+    import shutil
+
+    from backend import pipeline
+    from backend.pipeline.core import data_dir
+
+    base = data_dir()
+    for child in base.iterdir():
+        shutil.rmtree(child, ignore_errors=True) if child.is_dir() else child.unlink(missing_ok=True)
+    try:
+        pipeline.load_samples()
+    except Exception:  # a sample hiccup must not stop the app from booting
+        pass
+
+
+@asynccontextmanager
+async def _lifespan(_app):
+    _demo_reset()
+    yield
+
+
 _load_env()
-app = FastAPI()
+app = FastAPI(lifespan=_lifespan)
 
 
 @app.exception_handler(UserError)

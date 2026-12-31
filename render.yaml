@@ -1,0 +1,18 @@
+# Render Blueprint. Connect this repo on render.com and it builds the Dockerfile
+# and runs the demo on the free plan. No settings to fill in.
+#
+# The demo uses saved Granite answers (MOCK_GRANITE=1), so it calls no model and
+# costs nothing to run. DEMO=1 makes it start clean with the sample logs loaded,
+# and there is no disk, so nothing a visitor uploads is kept past a restart.
+services:
+  - type: web
+    name: lottrail-demo
+    runtime: docker
+    plan: free
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: MOCK_GRANITE
+        value: "1"
+      - key: DEMO
+        value: "1"
